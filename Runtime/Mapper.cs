@@ -22,22 +22,29 @@ namespace NoHotas
             float height, Action run, bool selected=false)
         {
             var cell = Box(parent,"Button",x,y,width,height);
-            var bg = Surface(cell,1);
+            // Configure the full idle state before Unity's first Selectable.OnEnable.
+            // Even a reset to an untinted graphic cannot draw brighter than hover.
+            cell.gameObject.SetActive(false);
+            const float hover = .62f;
+            var bg = RoundedSurface(cell,hover);
             var b = cell.gameObject.AddComponent<Button>();
             b.targetGraphic = bg;
             var colors = b.colors;
-            colors.normalColor = selected ? new Color(.30f,.30f,.30f) : new Color(.46f,.46f,.46f);
-            colors.highlightedColor = new Color(.64f,.64f,.64f);
+            float idle = (selected ? .30f : .46f)/hover;
+            colors.normalColor = new Color(idle,idle,idle);
+            colors.highlightedColor = Color.white;
             colors.selectedColor = colors.normalColor;
-            colors.pressedColor = new Color(.26f,.26f,.26f);
-            colors.fadeDuration = .06f;
+            colors.pressedColor = new Color(.42f,.42f,.42f);
+            colors.fadeDuration = 0;
             b.colors = colors;
             b.onClick.AddListener(delegate {
                 if (!page || dirty) return;
                 run();
                 dirty = true;
             });
-            return Caption(cell,title,0,0,1,1,true);
+            var label = Caption(cell,title,0,0,1,1,true);
+            cell.gameObject.SetActive(true);
+            return label;
         }
 
         void BuildPage(RectTransform root)
@@ -54,7 +61,7 @@ namespace NoHotas
             Heading(root,"Search",.55f,.02f,.10f,.06f,true);
             var search = Box(root,"Search",.65f,.02f,.33f,.06f);
             search.gameObject.SetActive(false);
-            var bg = Surface(search,.30f);
+            var bg = RoundedSurface(search,.30f);
             var viewport = Box(search,"Viewport",.01f,0,.98f,1);
             viewport.gameObject.AddComponent<RectMask2D>();
             var text = Caption(viewport,"",0,0,1,1);
@@ -243,7 +250,7 @@ namespace NoHotas
             Surface(track,.16f);
             var handle = Box(track,"Handle",0,0,1,1);
             Fill(handle);
-            var graphic = Surface(handle,.49f);
+            var graphic = RoundedSurface(handle,.49f);
             var bar = track.gameObject.AddComponent<Scrollbar>();
             bar.direction = Scrollbar.Direction.BottomToTop;
             bar.handleRect = handle;
@@ -254,7 +261,7 @@ namespace NoHotas
         void ReferenceCell(RectTransform row, string value, float x, float w)
         {
             var cell = Box(row,"Reference",x,0,w,1);
-            Surface(cell,.295f);
+            RoundedSurface(cell,.295f);
             if (String.IsNullOrEmpty(value)) return;
             if (value.Length<=4)
             {
@@ -262,7 +269,7 @@ namespace NoHotas
                 cap.anchorMin = cap.anchorMax = new Vector2(.5f,.5f);
                 cap.anchoredPosition = Vector2.zero;
                 cap.sizeDelta = new Vector2(24+value.Length*10,Mathf.Clamp(cell.rect.height-6,18,34));
-                Surface(cap,.19f);
+                RoundedSurface(cap,.19f);
                 Caption(cap,value,0,0,1,1,true);
             }
             else Caption(cell,value,0,0,1,1,true);

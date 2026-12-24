@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.5.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.5.1.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.5.0")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.5.1")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -57,6 +57,8 @@ namespace NoHotas
             if (self != this) return;
             Release();
             ReleaseFont();
+            if (rounded) Destroy(rounded);
+            if (cornerTexture) Destroy(cornerTexture);
             harmony.UnpatchSelf();
             self = null;
         }

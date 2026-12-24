@@ -18,6 +18,8 @@ namespace NoHotas
         HotasPage page;
         RectTransform body;
         TMP_FontAsset face, fallback;
+        Texture2D cornerTexture;
+        Sprite rounded;
         SettingsMenuButton controlsTab;
         bool dirty;
         TMP_InputField searchInput;
@@ -108,6 +110,37 @@ namespace NoHotas
         {
             var image = r.GetComponent<Image>() ?? r.gameObject.AddComponent<Image>();
             image.color = new Color(gray,gray,gray,1);
+            return image;
+        }
+
+        Image RoundedSurface(RectTransform r, float gray)
+        {
+            if (!rounded)
+            {
+                // Four texture samples per UI unit. Nine-slicing keeps the corner
+                // radius constant from the small "+" button to the controller selector.
+                const int size = 48, border = 16;
+                const float radius = 14f;
+                var pixels = new Color32[size*size];
+                for (int y=0; y<size; y++)
+                for (int x=0; x<size; x++)
+                {
+                    float dx = Mathf.Max(0,radius-Mathf.Min(x,size-1-x)-.5f);
+                    float dy = Mathf.Max(0,radius-Mathf.Min(y,size-1-y)-.5f);
+                    float alpha = Mathf.SmoothStep(0,1,.5f+(radius-Mathf.Sqrt(dx*dx+dy*dy))/4f);
+                    pixels[y*size+x] = new Color32(255,255,255,(byte)Mathf.RoundToInt(alpha*255));
+                }
+                cornerTexture = new Texture2D(size,size,TextureFormat.RGBA32,false);
+                cornerTexture.wrapMode = TextureWrapMode.Clamp;
+                cornerTexture.filterMode = FilterMode.Bilinear;
+                cornerTexture.SetPixels32(pixels);
+                cornerTexture.Apply(false,true);
+                rounded = Sprite.Create(cornerTexture,new Rect(0,0,size,size),new Vector2(.5f,.5f),
+                    400f,0,SpriteMeshType.FullRect,new Vector4(border,border,border,border));
+            }
+            var image = Surface(r,gray);
+            image.sprite = rounded;
+            image.type = Image.Type.Sliced;
             return image;
         }
 
