@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.4.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.5.0.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.4.1")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.5.0")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -26,6 +26,7 @@ namespace NoHotas
         string status = "Select a controller, then choose an action.";
         string filter = "";
         InputAction target;
+        ActionElementMap replacing;
         int direct = -1, candidate = -1;
         float[] baseline;
         float deadline;
@@ -135,18 +136,21 @@ namespace NoHotas
             listening = false;
             candidate = direct = -1;
             target = null;
+            replacing = null;
             conflicts = "";
             dirty = true;
         }
 
-        void StartCapture(InputAction action, int special)
+        void StartCapture(InputAction action, int special, ActionElementMap existing = null)
         {
             Cancel();
             listening = true;
             target = action;
+            replacing = existing;
             direct = special;
-            axis = action != null && action.type == InputActionType.Axis;
-            invert = false;
+            axis = existing != null ? existing.elementType == ControllerElementType.Axis :
+                action != null && action.type == InputActionType.Axis;
+            invert = existing != null && existing.invert;
             deadline = Time.unscaledTime + 12;
             baseline = new float[stick.AxisElementIdentifiers.Count];
             for (int i = 0; i < baseline.Length; i++) baseline[i] = stick.GetAxisById(stick.AxisElementIdentifiers[i].id);
@@ -211,8 +215,12 @@ namespace NoHotas
                 foreach (var e in map.AllMaps)
                     if (e.actionId == target.id && e.elementIdentifierId == candidate)
                     { status = "Already assigned."; Cancel(); return; }
-                if (map.CreateElementMap(target.id, Pole.Positive, candidate,
-                    axis ? ControllerElementType.Axis : ControllerElementType.Button, AxisRange.Full, invert)) SaveMap();
+                var kind = axis ? ControllerElementType.Axis : ControllerElementType.Button;
+                bool changed = replacing == null
+                    ? map.CreateElementMap(target.id, Pole.Positive, candidate, kind, AxisRange.Full, invert)
+                    : map.ContainsElementMap(replacing) && map.ReplaceElementMap(replacing.id, target.id,
+                        replacing.axisContribution, candidate, kind, replacing.axisRange, invert);
+                if (changed) SaveMap();
                 else status = "Rewired rejected this binding.";
             }
             Cancel();

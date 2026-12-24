@@ -1,4 +1,4 @@
-# NO-HOTAS 0.4.1 — test build
+# NO-HOTAS 0.5.0 — test build
 
 Requires Nuclear Option and BepInEx 5. CNO-EVIL is optional.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
@@ -15,9 +15,10 @@ Flares, ECM and chaff require actual equipment on the aircraft. Decoys appear in
 ## Bind controls
 
 1. Open **Settings > HOTAS**. The tab uses the game's Settings navigation. Switching tabs or leaving Settings cancels pending capture. The old Ctrl+F5 overlay has been removed. If a device is missing, check Controls and InputDeviceLock. The editor only lists joysticks assigned to player 0.
-2. Click **Device** to cycle through your stick, throttle and pedals. For game controls, select the appropriate controller map. The initial choice favors the active map with the most bindings.
-3. Choose **Defense**, **Flight**, **Weapons**, **View**, **Map** or **Other**. Search finds actions across all categories. Selecting a category clears the search. Use **Next** and **Previous** for longer lists. Click **+ Button** and press a button, or **+ Axis** and move an axis. Check the live reading and inversion before applying. Click **Cancel** to stop. Capture expires after 12 seconds.
-4. Review conflicts before applying. Adding a native binding keeps existing ones. Use **Remove** to delete an individual mapping. Invert and Remove take effect immediately. The editor adds full axes and digital buttons; use the game's mapper for split axes and calibration.
+2. Select your stick, throttle or pedals under **Assigned Controllers**. With more than three devices, **Next device** cycles through the list. The button below the controller name cycles maps. The initial choice favors the active map with the most bindings.
+3. Choose **Defense**, **Flight**, **Weapons**, **View**, **Map** or **Other**. Search finds actions across all categories. Selecting a category clears the search. Scroll the table with the wheel or scrollbar. Keyboard and mouse columns show active mappings in the same map category for reference.
+4. Click an assigned controller input to replace it, or **+** to add another. For an empty row, choose **+ Button** or **+ Axis**. Press the button or move the axis, check the reading and conflicts, then apply. **Cancel** discards the pending change. Capture expires after 12 seconds.
+5. Invert and Remove take effect immediately. **Done** returns to Controls. Use the game's mapper there for keyboard and mouse changes, split axes, restoring defaults and calibration.
 
 Native edits use Rewired's controller save provider. Check persistence after restarting. Removing the plugin leaves native edits in place; remove those mappings in Controls to undo them.
 
