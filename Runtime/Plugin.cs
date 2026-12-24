@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.1.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.8.0")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.8.1")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -100,7 +100,7 @@ namespace NoHotas
         {
             int count = cno == null ? 3 : AirbrakeSlot;
             int best = count;
-            for (int n = 0; n < p.controllers.Joysticks.Count+2; n++)
+            for (int n = 0; n <= p.controllers.Joysticks.Count; n++)
             {
                 var j = DeviceAt(p,n);
                 if (j == null) continue;
@@ -142,7 +142,7 @@ namespace NoHotas
             if (!open || !page) return;
             var player = Pilot;
             int next = 0;
-            for (int i=0; i<player.controllers.Joysticks.Count+2; i++)
+            for (int i=0; i<=player.controllers.Joysticks.Count; i++)
             {
                 var device = DeviceAt(player,i);
                 if (device == null) continue;
@@ -153,10 +153,10 @@ namespace NoHotas
             if (available.Count>next) available.RemoveRange(next,available.Count-next);
             if (editing == null ? available.Count > 0 : !available.Contains(editing) ||
                 (map != null && !Maps.Contains(map)) || (map == null && Maps.Count > 0))
-                Select(PreferredDevice(player,available,editing));
+                Select(PreferredDevice(available,editing));
             if (listening && candidate < 0)
             {
-                if (!Application.isFocused || (!(editing is Mouse) && Time.unscaledTime > deadline)) { Cancel(); status = "Capture cancelled."; }
+                if (!Application.isFocused || Time.unscaledTime > deadline) { Cancel(); status = "Capture cancelled."; }
                 else Capture();
             }
             RefreshPage();
@@ -186,7 +186,7 @@ namespace NoHotas
                 action != null && action.type == InputActionType.Axis);
             invert = existing != null && existing.invert;
             deadline = Time.unscaledTime + 12;
-            if (!axis || editing is Mouse) return;
+            if (!axis) return;
             baseline = new float[Analog.AxisElementIdentifiers.Count];
             for (int i = 0; i < baseline.Length; i++) baseline[i] = Analog.GetAxisById(Analog.AxisElementIdentifiers[i].id);
         }
@@ -199,7 +199,6 @@ namespace NoHotas
 
         void Capture()
         {
-            if (editing is Mouse) return; // Explicit picker: menu clicks and pointer travel must not bind themselves.
             if (editing is Keyboard) CaptureKey((Keyboard)editing);
             else if (axis)
             {

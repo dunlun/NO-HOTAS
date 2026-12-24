@@ -1,4 +1,4 @@
-# NO-HOTAS 0.8.0 — test build
+# NO-HOTAS 0.8.1 — test build
 
 Requires Nuclear Option and BepInEx 5. CNO-EVIL is optional.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
@@ -14,10 +14,10 @@ Flares, ECM and chaff require actual equipment on the aircraft. Decoys appear in
 
 ## Bind controls
 
-1. Open **Settings > HOTAS**. With no joystick assigned, the editor starts on Keyboard. Switching tabs or leaving Settings cancels pending capture.
-2. Select **Keyboard**, **Mouse** or an assigned joystick under **Input devices**. **Next device** cycles through additional sticks, throttles and pedals. The button below **Editing** cycles maps. The selected device is editable next to **Options**. Other columns show bindings for comparison.
+1. Open **Settings > HOTAS**. Keyboard is the default. Mouse clicks navigate the menu; mouse bindings are managed in the game's Controls menu. Existing native mouse mappings are unchanged. Extra mouse actions from 0.8.0 are no longer read.
+2. With no joystick assigned, only the keyboard binding column appears. Connected sticks, throttles and pedals are selectable under **Input devices**. The button below **Editing** cycles maps. Switching tabs or leaving Settings cancels pending capture.
 3. Choose **Defense**, **Flight**, **Weapons**, **View**, **Map**, **Other** or **Mods**. Search covers all categories. Click an assignment to replace it, or **+** to add another. Scroll with the wheel or scrollbar.
-4. On Keyboard, press a key or a modifier shortcut for a game action. Release a modifier by itself to bind it alone. For a digital axis, choose **Positive** or **Negative**; add a second binding for the other direction. On Mouse, choose a button or axis from the picker. On a joystick, press a button or move an axis.
+4. Click **+ Key**, **Unbound** or an existing binding, then press a key or a modifier shortcut for a game action. Release a modifier by itself to bind it alone. For a digital axis, choose **Positive** or **Negative**; add a second binding for the other direction. On a joystick, press a button or move an axis.
 5. Review conflicts and choose **Apply**. **Cancel** discards the pending change. Keyboard and joystick capture expires after 12 seconds. Invert and Remove take effect immediately. **Done** returns to Controls for calibration and restoring defaults.
 
 Native edits use Rewired's controller save provider. Check persistence after restarting. Removing the plugin leaves native edits in place; remove those mappings in Controls to undo them.
@@ -26,13 +26,13 @@ Native edits use Rewired's controller save provider. Check persistence after res
 
 At 0% throttle, airbrakes stay retracted. Hold **Backslash** (`\`) to deploy at any throttle and release to retract. Ctrl+Backslash is reserved for display controls. Wheel brakes and automatic deployment with reverse thrust retain their original behavior.
 
-Open **Settings > HOTAS > Flight > Airbrake** to change the default key or assign a mouse or joystick button. Avoid sharing it with **Brake** or another action. This binding works across maps on the assigned device.
+Open **Settings > HOTAS > Flight > Airbrake** to change the default key or assign a joystick button. Avoid sharing it with **Brake** or another action. This binding works across maps on the assigned device.
 
 In `BepInEx/config/local.nuclearoption.hotas.cfg` under `[Flight]`, `AirbrakeKey` stores the keyboard binding. `None` disables that key. Set `SeparateAirbrake = false` to restore automatic deployment at idle. Restart after editing the file.
 
 ## Direct countermeasures
 
-Click **Unbound** alongside Flares, ECM, Chaff or Decoys. Choose a single key, mouse button or joystick button and apply. These assignments work across maps on that assigned device. Each button can have only one direct action. Avoid sharing it with a native action; both may run. No countermeasure buttons are assigned by default.
+Click **Unbound** alongside Flares, ECM, Chaff or Decoys. Choose a single key or joystick button and apply. These assignments work across maps on that assigned device. Each button can have only one direct action. Avoid sharing it with a native action; both may run. No countermeasure buttons are assigned by default.
 
 In **Defense**, click **Hold** beside an action to switch it to **Tap**. Modes save separately per action and device. Hold (default) deploys while pressed. Tap sends one short trigger pulse per press, even if you keep holding. For ECM this gives a brief burst. Release and press again to repeat.
 

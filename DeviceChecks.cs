@@ -76,17 +76,16 @@ namespace NoHotas
         {
             var p=new Player();
             var k=p.controllers.Keyboard;
-            var m=p.controllers.Mouse;
-            var choices=new List<Controller> { DeviceAt(p,0), DeviceAt(p,1) };
-            Expect(PreferredDevice(p,choices,null)==k,"Keyboard default without joystick");
-            Expect(PreferredDevice(p,choices,m)==m,"Mouse selection");
+            var choices=new List<Controller> { DeviceAt(p,0) };
+            Expect(PreferredDevice(choices,null)==k,"Keyboard default without joystick");
+            Expect(PreferredDevice(choices,p.controllers.Mouse)==k,"Mouse excluded");
             var stick=new Joystick();
             p.controllers.Joysticks.Add(stick);
-            choices.Add(DeviceAt(p,2));
-            Expect(PreferredDevice(p,choices,null)==stick && PreferredDevice(p,choices,k)==k,"Hot plug");
+            choices.Add(DeviceAt(p,1));
+            Expect(PreferredDevice(choices,null)==k && PreferredDevice(choices,stick)==stick,"Hot plug");
             p.controllers.Joysticks.Clear();
             choices.Remove(stick);
-            Expect(PreferredDevice(p,choices,stick)==k,"Unplug fallback");
+            Expect(PreferredDevice(choices,stick)==k,"Unplug fallback");
             var a=new Plugin { editing=k };
             var ctrl=new Key(KeyCode.LeftControl);
             k.down=k.held=new[]{ctrl};
@@ -102,13 +101,13 @@ namespace NoHotas
             a.candidate=-1;
             a.CaptureKey(k);
             Expect(a.candidate==ctrl.elementIdentifierId,"Standalone modifier");
-            a.editing=m; a.replacing=null; a.candidate=3;
-            Expect(a.WriteBinding(),"Mouse button");
+            a.editing=stick; a.replacing=null; a.candidate=3;
+            Expect(a.WriteBinding(),"Joystick button");
             a.replacing=a.target; a.axis=a.invert=true; a.candidate=5;
-            Expect(a.WriteBinding(),"Mouse axis replacement and inversion");
+            Expect(a.WriteBinding(),"Joystick axis replacement and inversion");
             a.map.current=false;
             Expect(!a.WriteBinding(),"Reject stale mapping");
-            Console.WriteLine("Keyboard, mouse, hot plug and no-joystick checks passed.");
+            Console.WriteLine("Keyboard-only, mouse exclusion and joystick checks passed.");
         }
     }
 }

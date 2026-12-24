@@ -21,6 +21,19 @@ try {
         if ('AddTab' -notin $methods -or 'OnGUI' -in $methods -or
             'UnityEngine.IMGUIModule' -in $plugin.MainModule.AssemblyReferences.Name) { throw 'Unexpected UI build' }
         Write-Output 'Settings API matched; plugin has no IMGUI dependency.'
+        $type = $plugin.MainModule.GetType('NoHotas.Plugin')
+        $button = $type.Methods | Where-Object Name -eq ButtonCell
+        $ops = $button.Body.Instructions.Operand.FullName
+        if (!($ops -match 'Button::get_onClick') -or !($ops -match 'UnityEvent::AddListener')) {
+            throw 'Missing button click listener'
+        }
+        foreach ($row in 'GameRow','DirectRow') {
+            $callbacks = ($type.Methods | Where-Object Name -eq $row).Body.Instructions |
+                Where-Object { $_.OpCode.Name -eq 'ldftn' }
+            $capture = $callbacks | Where-Object { $_.Operand.Resolve().Body.Instructions.Operand.FullName -match 'Plugin::StartCapture' }
+            if (!$capture) { throw "No capture callback for $row" }
+        }
+        Write-Output 'Binding button listeners and capture callbacks present.'
         if ($plugin.MainModule.AssemblyReferences.Name -match 'CNOEVIL|^Mirage|Steamworks') { throw 'Unexpected content/network dependency' }
         $calls = $plugin.MainModule.GetMemberReferences() | Where-Object { $_.DeclaringType.FullName -match '^(Mirage\.|Steamworks\.|NuclearOption\.Networking\.|ModLoaderDetector$)' }
         if ($calls) { throw "Unexpected network or loader API: $calls" }

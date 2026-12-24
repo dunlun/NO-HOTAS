@@ -71,10 +71,10 @@ namespace NoHotas
                 return false;
             var player = Pilot;
             if (player == null) return false;
-            for (int i=0; i<player.controllers.Joysticks.Count+2; i++)
+            for (int i=0; i<=player.controllers.Joysticks.Count; i++)
             {
                 var stick = DeviceAt(player,i);
-                if (stick == null || (i<2 && !GameManager.flightControlsEnabled)) continue;
+                if (stick == null || (i==0 && !GameManager.flightControlsEnabled)) continue;
                 var entries = Buttons(stick);
                 for (int j=AirbrakeSlot+1; j<entries.Length; j++)
                 {

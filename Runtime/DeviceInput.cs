@@ -9,14 +9,12 @@ namespace NoHotas
         static Controller DeviceAt(Player p, int index)
         {
             if (index == 0) return p.controllers.Keyboard;
-            if (index == 1) return p.controllers.Mouse;
-            return p.controllers.Joysticks[index-2];
+            return p.controllers.Joysticks[index-1];
         }
 
-        static Controller PreferredDevice(Player player, List<Controller> choices, Controller current)
+        static Controller PreferredDevice(List<Controller> choices, Controller current)
         {
             if (current != null && choices.Contains(current)) return current;
-            if (player.controllers.Joysticks.Count>0) return player.controllers.Joysticks[0];
             return choices.Count == 0 ? null : choices[0];
         }
 

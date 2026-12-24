@@ -42,7 +42,7 @@ namespace NoHotas
                 (brakeKey.Value != KeyCode.Backslash || !(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)))) return true;
             if (!ReInput.isReady) return false;
             var player = Pilot;
-            for (int i = 1; i < player.controllers.Joysticks.Count+2; i++)
+            for (int i = 1; i <= player.controllers.Joysticks.Count; i++)
             {
                 var j = DeviceAt(player,i);
                 if (j==null) continue;
