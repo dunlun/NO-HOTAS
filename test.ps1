@@ -48,7 +48,7 @@ if (Test-Path -LiteralPath $cnoPath) {
     } finally { $cno.Dispose() }
 }
 $exe = "$PSScriptRoot\bin\Checks.exe"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\Direct.cs" "$PSScriptRoot\Tests.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\Direct.cs" "$PSScriptRoot\Runtime\Categories.cs" "$PSScriptRoot\Tests.cs"
 if ($LASTEXITCODE) { throw 'Test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Simulation failed' }

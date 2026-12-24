@@ -18,6 +18,12 @@ namespace NoHotas
         bool failed;
         static CnoSupport cno;
 
+        static bool Requested(bool tap, bool pressed, bool held)
+        {
+            // The pilot query stretches a single press to the minimum trigger duration.
+            return tap ? pressed : held;
+        }
+
         // Resolve only the installed plugin. Never load a content mod on a vanilla client.
         sealed class CnoSupport
         {

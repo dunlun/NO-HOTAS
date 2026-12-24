@@ -1,4 +1,4 @@
-# NO-HOTAS 0.3.2 — test build
+# NO-HOTAS 0.4.0 — test build
 
 Requires Nuclear Option and BepInEx 5. CNO-EVIL is optional.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
@@ -16,7 +16,7 @@ Flares, ECM and chaff require actual equipment on the aircraft. Decoys appear in
 
 1. Open **Settings > HOTAS**. The tab uses the game's Settings navigation. Switching tabs or leaving Settings cancels pending capture. The old Ctrl+F5 overlay has been removed. If a device is missing, check Controls and InputDeviceLock. The editor only lists joysticks assigned to player 0.
 2. Click **Device** to cycle through your stick, throttle and pedals. For game controls, select the appropriate controller map. The initial choice favors the active map with the most bindings.
-3. Search by action name or use **Next** and **Previous**. Click **+ Button** and press a button, or **+ Axis** and move an axis. Check the live reading and inversion before applying. Click **Cancel** to stop. Capture expires after 12 seconds.
+3. Choose **Defense**, **Flight**, **Weapons**, **View**, **Map** or **Other**. Search finds actions across all categories. Selecting a category clears the search. Use **Next** and **Previous** for longer lists. Click **+ Button** and press a button, or **+ Axis** and move an axis. Check the live reading and inversion before applying. Click **Cancel** to stop. Capture expires after 12 seconds.
 4. Review conflicts before applying. Adding a native binding keeps existing ones. Use **Remove** to delete an individual mapping. Invert and Remove take effect immediately. The editor adds full axes and digital buttons; use the game's mapper for split axes and calibration.
 
 Native edits use Rewired's controller save provider. Check persistence after restarting. Removing the plugin leaves native edits in place; remove those mappings in Controls to undo them.
@@ -25,7 +25,9 @@ Native edits use Rewired's controller save provider. Check persistence after res
 
 Click **Unbound** alongside Flares, ECM, Chaff or Decoys. Press a joystick button and apply. These assignments work across maps on that assigned device. Each button can have only one direct action. Avoid sharing it with a native action; both may run. No buttons are assigned by default.
 
-Hold to deploy. Release restores the prior station if available. A tap holds the request for at least 0.1 seconds of game time under normal flight conditions. Aircraft equipment, ammo, cooldowns and CNO-EVIL settings still apply. The game has one trigger. Simultaneous holds prioritize flares, ECM, chaff, then decoys. Native trigger, station cycling and CNO-EVIL programs take precedence. No separate firing or network protocol is added.
+In **Defense**, click **Hold** beside an action to switch it to **Tap**. Modes save separately per action and device. Hold (default) deploys while pressed. Tap sends one short trigger pulse per press, even if you keep holding. For ECM this gives a brief burst. Release and press again to repeat.
+
+The trigger stays on for at least 0.1 seconds of game time under normal flight conditions, then restores the prior station when released. The aircraft controls how many cartridges a pulse dispenses. Equipment, ammo, cooldowns and CNO-EVIL settings still apply. The game has one trigger. Simultaneous requests prioritize flares, ECM, chaff, then decoys. Native trigger, station cycling and CNO-EVIL programs take precedence. Taps during a conflicting request are not queued.
 
 Direct assignments live in `BepInEx/config/local.nuclearoption.hotas.cfg`. Devices without an instance GUID use their Rewired slot and hardware identifier; check these after changing USB order. The plugin does not edit InputDeviceLock, CNO-Extensions or NO-GPD settings or provide bindings for their keyboard-only shortcuts.
 

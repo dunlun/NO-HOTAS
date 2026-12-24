@@ -23,9 +23,11 @@ namespace NoHotas
         Button buttonStyle;
         Image fieldStyle, panelStyle;
         bool dirty;
+        TMP_InputField searchInput;
+        int category;
         int scrollTop;
         const int Capacity = 12;
-        const float RowHeight = .046f;
+        const float RowHeight = .044f;
         const float ButtonScale = 1.2f;
         Vector2 layoutSize;
         readonly List<Action> live = new List<Action>();
@@ -147,6 +149,7 @@ namespace NoHotas
             self.open = enabled;
             self.live.Clear();
             self.scrollTop = 0;
+            self.category = 0;
             self.filter = "";
             self.Cancel();
             if (!enabled) return;
@@ -228,6 +231,7 @@ namespace NoHotas
                 float compactHeight = Mathf.Min(.06f*layoutSize.y,Mathf.Clamp(h*layoutSize.y,25,32))-4;
                 float width = Mathf.Min(cellWidth,(compactWidth*ButtonScale+6)/layoutSize.x);
                 float height = Mathf.Min(.064f,(compactHeight*ButtonScale+4)/layoutSize.y);
+                if (h == RowHeight) height = Mathf.Min(height,.056f);
                 x += (w-width)*.5f;
                 y += (h-height)*.5f;
                 w = width;
@@ -271,6 +275,7 @@ namespace NoHotas
             text.enableAutoSizing = false;
             text.fontSize = 16;
             var input = search.gameObject.AddComponent<TMP_InputField>();
+            searchInput = input;
             input.textViewport = viewport;
             input.targetGraphic = bg;
             input.colors = buttonStyle.colors;
@@ -339,18 +344,36 @@ namespace NoHotas
                     map = maps[(maps.IndexOf(map)+1)%maps.Count];
                     scrollTop = 0;
                 },270,.45f);
+            float width = 1f / Categories.Length;
+            for (int i = 0; i < Categories.Length; i++)
+            {
+                int group = i;
+                if (category == i && filter.Length == 0)
+                {
+                    var active = Caption(body,Categories[i],width*i,.078f,width,.055f,true);
+                    active.fontStyle = FontStyles.Bold | FontStyles.Underline;
+                    continue;
+                }
+                Click(Categories[i],width*i,.078f,width,.055f,delegate {
+                    category = group;
+                    scrollTop = 0;
+                    filter = "";
+                    searchInput.SetTextWithoutNotify("");
+                },108,width);
+            }
             Caption(body,failed ? "Direct controls unavailable. See BepInEx log." :
-                map == null ? "No controller map. Configure it in Controls." : status,0,.062f,1,.05f);
+                filter.Length > 0 ? "Searching all categories" :
+                map == null ? "No controller map. Configure it in Controls." : status,0,.14f,1,.048f);
             var rows = new List<Action<float>>();
             for (int i=0; i<(cno == null ? 3 : Names.Length) && !failed; i++)
             {
                 int slot = i;
-                if (Match(Names[i])) rows.Add(y => DirectRow(slot,y));
+                if ((category == 0 || filter.Length > 0) && Match(Names[i])) rows.Add(y => DirectRow(slot,y));
             }
             if (map != null) foreach (var item in ReInput.mapping.UserAssignableActions)
             {
                 var action = item;
-                if (!Match(action.name)) continue;
+                if (filter.Length == 0 ? Group(action.name) != category : !Match(action.name)) continue;
                 int start = rows.Count;
                 foreach (var binding in map.AllMaps)
                 {
@@ -361,8 +384,10 @@ namespace NoHotas
             }
             int last = Math.Max(0,(rows.Count-1)/Capacity)*Capacity;
             scrollTop = Math.Min(scrollTop,last);
+            float step = Mathf.Clamp(42f/Mathf.Max(1,layoutSize.y),.042f,.060f);
             for (int i=0; i<Capacity && i+scrollTop<rows.Count; i++)
-                rows[i+scrollTop](.135f+.065f*i);
+                rows[i+scrollTop](.2f+step*i);
+            if (last == 0 && rows.Count > 0) return;
             if (scrollTop > 0) Click("< Previous",.20f,.93f,.17f,.055f,() => scrollTop -= Capacity);
             Caption(body,rows.Count == 0 ? "No matches" : "Page " + (1+scrollTop/Capacity) + " / " + (1+last/Capacity),
                 .4f,.93f,.2f,.055f,true);
@@ -372,9 +397,14 @@ namespace NoHotas
         void DirectRow(int slot, float y)
         {
             var entry = Buttons(stick)[slot];
+            var mode = tapModes[stick][slot];
             int id = entry.Value;
-            Caption(body,Names[slot] + " (hold)",0,y,.27f,RowHeight);
+            Caption(body,Names[slot],0,y,.27f,RowHeight);
             Click(Label(id),.295f,y,.25f,RowHeight,() => StartCapture(null,slot),178);
+            Click(mode.Value ? "Tap" : "Hold",.695f,y,.13f,RowHeight,delegate {
+                mode.Value = !mode.Value;
+                status = Names[slot] + (mode.Value ? ": one short pulse per press." : ": deploy while held.");
+            },78);
             if (id < 0) return;
             var state = Caption(body,"",.58f,y,.11f,RowHeight,true);
             live.Add(() => state.text = stick.GetButtonIndexById(id)>=0 && stick.GetButtonById(id) ? "ON" : "");

@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.3.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.4.0.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.3.2")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.4.0")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -19,6 +19,7 @@ namespace NoHotas
         static Plugin self;
         Harmony harmony;
         readonly Dictionary<Joystick, ConfigEntry<int>[]> devices = new Dictionary<Joystick, ConfigEntry<int>[]>();
+        readonly Dictionary<Joystick, ConfigEntry<bool>[]> tapModes = new Dictionary<Joystick, ConfigEntry<bool>[]>();
         Joystick stick;
         ControllerMap map;
         bool open;
@@ -67,8 +68,13 @@ namespace NoHotas
             if (j.deviceInstanceGuid == Guid.Empty)
                 key = "Slot_" + j.id + "_" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(j.hardwareIdentifier ?? j.name)).TrimEnd('=');
             entries = new ConfigEntry<int>[Names.Length];
+            var modes = new ConfigEntry<bool>[Names.Length];
             for (int i = 0; i < entries.Length; i++)
+            {
                 entries[i] = Config.Bind(key, Names[i], -1, "Rewired button element ID for " + j.name + "; -1 disables.");
+                modes[i] = Config.Bind(key, Names[i]+"Tap", false, "Send one short trigger pulse per press instead of holding.");
+            }
+            tapModes.Add(j, modes);
             devices.Add(j, entries);
             return entries;
         }
@@ -82,10 +88,12 @@ namespace NoHotas
             {
                 var j = sticks[n];
                 var entries = Buttons(j);
+                var modes = tapModes[j];
                 for (int i = 0; i < best; i++)
                 {
                     int id = entries[i].Value;
-                    if (id >= 0 && j.GetButtonIndexById(id) >= 0 && j.GetButtonById(id)) best = i;
+                    if (id >= 0 && j.GetButtonIndexById(id) >= 0 &&
+                        Requested(modes[i].Value,j.GetButtonDownById(id),j.GetButtonById(id))) best = i;
                 }
             }
             return best == count ? -1 : best;

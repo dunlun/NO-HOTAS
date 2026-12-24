@@ -99,6 +99,23 @@ namespace NoHotas
             cno = new CnoSupport(typeof(Plugin).Assembly);
             Check(3,false,0);
             CnoEvil.Config.CnoEvilConfig.IsModActive = true;
+            string[] actions = {"Next Countermeasure","Throttle","Next Weapon","Pan View","Move Map Vertical","Pause"};
+            for (int i=0; i<Categories.Length; i++)
+                if (Group(actions[i]) != i) throw new Exception("Category: " + actions[i]);
+            int[] stations = {4,2,3,1};
+            for (int i=0; i<stations.Length; i++)
+            {
+                Check(Requested(true,true,true) ? i : -1,true,stations[i]);
+                Check(Requested(true,false,true) ? i : -1,true,stations[i],.03f);
+                Check(Requested(true,false,true) ? i : -1,false,0,.09f);
+                Check(Requested(true,false,true) ? i : -1,false,0);
+                Check(Requested(true,true,true) ? i : -1,true,stations[i]);
+                Check(-1,false,0);
+                Check(Requested(false,true,true) ? i : -1,true,stations[i]);
+                Check(Requested(false,false,true) ? i : -1,true,stations[i]);
+                Check(Requested(false,false,false) ? i : -1,false,0);
+            }
+            Console.WriteLine("Category, tap, re-press and hold checks passed.");
             Check(0,true,4);
             Check(-1,true,4,.02f);
             Check(-1,false,0);
