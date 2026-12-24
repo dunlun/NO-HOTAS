@@ -1,4 +1,4 @@
-# NO-HOTAS 0.1.0 — test build
+# NO-HOTAS 0.2.0 — test build
 
 Requires Nuclear Option, BepInEx 5 and CNO-EVIL with the countermeasure program API.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
@@ -6,9 +6,9 @@ The only plugin file is `BepInEx/plugins/NO-HOTAS/NoHotas.dll`.
 
 ## Bind controls
 
-1. At the main menu press **Left Ctrl + F5**. The editor closes when you have a local aircraft. If a device is missing, check the game's Controls menu and InputDeviceLock settings. The editor only lists joysticks assigned to player 0.
+1. Open **Settings > HOTAS**. The tab uses the game's Settings navigation. Switching tabs or leaving Settings cancels pending capture. The old Ctrl+F5 overlay has been removed. If a device is missing, check Controls and InputDeviceLock. The editor only lists joysticks assigned to player 0.
 2. Click **Device** to cycle through your stick, throttle and pedals. For game controls, select the appropriate controller map. The initial choice favors the active map with the most bindings.
-3. Search by action name. Click **+ Button** and press a button, or **+ Axis** and move an axis. Check the live reading and inversion before applying. Escape cancels capture. Capture expires after 12 seconds.
+3. Search by action name or use **Next** and **Previous**. Click **+ Button** and press a button, or **+ Axis** and move an axis. Check the live reading and inversion before applying. Click **Cancel** to stop. Capture expires after 12 seconds.
 4. Review conflicts before applying. Adding a native binding keeps existing ones. Use **Remove** to delete an individual mapping. Invert and Remove take effect immediately. The editor adds full axes and digital buttons; use the game's mapper for split axes and calibration.
 
 Native edits use Rewired's controller save provider. Check persistence after restarting. Removing the plugin leaves native edits in place; remove those mappings in Controls to undo them.
@@ -19,7 +19,7 @@ Click **Unbound** alongside Flares, ECM, Chaff or Decoys. Press a joystick butto
 
 Hold to deploy. Release restores the prior station if available. A tap holds the request for at least 0.1 seconds of game time under normal flight conditions. Aircraft equipment, ammo, cooldowns and CNO-EVIL settings still apply. The game has one trigger. Simultaneous holds prioritize flares, ECM, chaff, then decoys. Native trigger, station cycling and CNO-EVIL programs take precedence. No separate firing or network protocol is added.
 
-The shortcut and direct assignments live in `BepInEx/config/local.nuclearoption.hotas.cfg`. Devices without an instance GUID use their Rewired slot and hardware identifier; check these after changing USB order. The plugin does not edit InputDeviceLock, CNO-Extensions or NO-GPD settings or provide bindings for their keyboard-only shortcuts.
+Direct assignments live in `BepInEx/config/local.nuclearoption.hotas.cfg`. Devices without an instance GUID use their Rewired slot and hardware identifier; check these after changing USB order. The plugin does not edit InputDeviceLock, CNO-Extensions or NO-GPD settings or provide bindings for their keyboard-only shortcuts.
 
 ## Verification
 
