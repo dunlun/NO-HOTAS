@@ -167,7 +167,8 @@ namespace NoHotas
             for (int i=0; i<Categories.Length; i++)
             {
                 int group = i;
-                ButtonCell(body,Categories[i],i*.15f,.17f,.15f,.064f,delegate {
+                float step = 1f / Categories.Length;
+                ButtonCell(body,Categories[i],i*step,.17f,step,.064f,delegate {
                     category = group;
                     scrollTop = 0;
                     filter = "";
@@ -182,7 +183,15 @@ namespace NoHotas
             var rows = new List<Action<RectTransform>>();
             if (filter.Length==0)
                 rows.Add(r => Heading(r,category==0 ? "Countermeasures" : Categories[category]+" Controls",0,0,1,1));
-            for (int i=0; i<(cno==null ? 3 : Names.Length) && !failed; i++)
+            if (airbrakesReady && (category==1 || filter.Length>0) && Match(Names[AirbrakeSlot]))
+                rows.Add(r => DirectRow(r,AirbrakeSlot));
+            if (category==6 || filter.Length>0)
+                for (int i=AirbrakeSlot+1; i<Names.Count; i++)
+                {
+                    int slot = i;
+                    if (Match(Names[i])) rows.Add(r => DirectRow(r,slot));
+                }
+            for (int i=0; i<(cno==null ? 3 : AirbrakeSlot) && !failed; i++)
             {
                 int slot = i;
                 if ((category==0 || filter.Length>0) && Match(Names[i])) rows.Add(r => DirectRow(r,slot));
@@ -285,11 +294,13 @@ namespace NoHotas
             var mode = tapModes[stick][slot];
             int id = entry.Value;
             Caption(r,Names[slot],0,0,.268f,1);
-            ReferenceCell(r,"",.268f,.206f);
+            ReferenceCell(r,slot>AirbrakeSlot ? modKeys[slot-AirbrakeSlot-1] :
+                slot==AirbrakeSlot ? brakeKey.Value.ToString() : "",.268f,.206f);
             ReferenceCell(r,"",.474f,.134f);
             string name = Label(id);
             var state = ButtonCell(r,name,.608f,0,.206f,1,() => StartCapture(null,slot));
-            ButtonCell(r,mode.Value ? "Tap" : "Hold",.814f,0,.09f,1,delegate {
+            if (slot>=AirbrakeSlot) ReferenceCell(r,slot==AirbrakeSlot || slot==rangeSlot ? "Hold" : "Tap",.814f,.09f);
+            else ButtonCell(r,mode.Value ? "Tap" : "Hold",.814f,0,.09f,1,delegate {
                 mode.Value = !mode.Value;
                 status = Names[slot] + (mode.Value ? ": one short pulse per press." : ": deploy while held.");
             });

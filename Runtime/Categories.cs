@@ -2,7 +2,7 @@ namespace NoHotas
 {
     public sealed partial class Plugin
     {
-        static readonly string[] Categories = { "Defense", "Flight", "Weapons", "View", "Map", "Other" };
+        static readonly string[] Categories = { "Defense", "Flight", "Weapons", "View", "Map", "Other", "Mods" };
 
         static int Group(string name)
         {

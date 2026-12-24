@@ -100,7 +100,8 @@ namespace NoHotas
             Check(3,false,0);
             CnoEvil.Config.CnoEvilConfig.IsModActive = true;
             string[] actions = {"Next Countermeasure","Throttle","Next Weapon","Pan View","Move Map Vertical","Pause"};
-            for (int i=0; i<Categories.Length; i++)
+            if (Categories.Length != 7 || Categories[6] != "Mods") throw new Exception("Missing Mods tab");
+            for (int i=0; i<actions.Length; i++)
                 if (Group(actions[i]) != i) throw new Exception("Category: " + actions[i]);
             int[] stations = {4,2,3,1};
             for (int i=0; i<stations.Length; i++)

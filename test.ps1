@@ -52,3 +52,13 @@ $exe = "$PSScriptRoot\bin\Checks.exe"
 if ($LASTEXITCODE) { throw 'Test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Simulation failed' }
+$exe = "$PSScriptRoot\bin\AirbrakeChecks.exe"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "/reference:$Game\BepInEx\core\0Harmony.dll" "/reference:$Game\BepInEx\core\Mono.Cecil.dll" "$PSScriptRoot\AirbrakeChecks.cs"
+if ($LASTEXITCODE) { throw 'Airbrake test compilation failed' }
+& $exe $Game "$PSScriptRoot\bin\BepInEx\plugins\NO-HOTAS\NoHotas.dll"
+if ($LASTEXITCODE) { throw 'Airbrake checks failed' }
+$exe = "$PSScriptRoot\bin\ModChecks.exe"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "/reference:$Game\BepInEx\core\0Harmony.dll" "/reference:$Game\BepInEx\core\Mono.Cecil.dll" "$PSScriptRoot\ModChecks.cs"
+if ($LASTEXITCODE) { throw 'Mod button test compilation failed' }
+& $exe $Game "$PSScriptRoot\bin\BepInEx\plugins\NO-HOTAS\NoHotas.dll"
+if ($LASTEXITCODE) { throw 'Mod button checks failed' }

@@ -10,7 +10,8 @@ namespace NoHotas
 {
     public sealed partial class Plugin
     {
-        static readonly string[] Names = { "Flares", "ECM", "Chaff", "Decoys" };
+        const int AirbrakeSlot = 4;
+        readonly List<string> Names = new List<string> { "Flares", "ECM", "Chaff", "Decoys", "Airbrake" };
         Aircraft owner;
         byte selected, previous;
         float minimumHold;

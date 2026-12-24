@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.5.2.0")]
+[assembly: System.Reflection.AssemblyVersion("0.7.0.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.5.2")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.7.0")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -40,6 +40,8 @@ namespace NoHotas
             harmony = new Harmony(Id);
             harmony.Patch(AccessTools.Method(typeof(SettingsMenu), "Start"),
                 postfix: new HarmonyMethod(typeof(Plugin), "AddTab"));
+            try { InstallAirbrakes(); }
+            catch (Exception ex) { Logger.LogError(ex); }
             try
             {
                 PluginInfo info;
@@ -69,13 +71,20 @@ namespace NoHotas
             string key = j.deviceInstanceGuid.ToString("N");
             if (j.deviceInstanceGuid == Guid.Empty)
                 key = "Slot_" + j.id + "_" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(j.hardwareIdentifier ?? j.name)).TrimEnd('=');
-            entries = new ConfigEntry<int>[Names.Length];
-            var modes = new ConfigEntry<bool>[Names.Length];
-            for (int i = 0; i < entries.Length; i++)
+            entries = new ConfigEntry<int>[Names.Count];
+            var modes = new ConfigEntry<bool>[Names.Count];
+            bool save = Config.SaveOnConfigSet;
+            Config.SaveOnConfigSet = false;
+            try
             {
-                entries[i] = Config.Bind(key, Names[i], -1, "Rewired button element ID for " + j.name + "; -1 disables.");
-                modes[i] = Config.Bind(key, Names[i]+"Tap", false, "Send one short trigger pulse per press instead of holding.");
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    entries[i] = Config.Bind(key, Names[i], -1, "Rewired button element ID for " + j.name + "; -1 disables.");
+                    if (i < AirbrakeSlot)
+                        modes[i] = Config.Bind(key, Names[i]+"Tap", false, "Send one short trigger pulse per press instead of holding.");
+                }
             }
+            finally { Config.SaveOnConfigSet = save; }
             tapModes.Add(j, modes);
             devices.Add(j, entries);
             return entries;
@@ -84,7 +93,7 @@ namespace NoHotas
         int Held(Player p)
         {
             var sticks = p.controllers.Joysticks;
-            int count = cno == null ? 3 : Names.Length;
+            int count = cno == null ? 3 : AirbrakeSlot;
             int best = count;
             for (int n = 0; n < sticks.Count; n++)
             {
@@ -183,7 +192,7 @@ namespace NoHotas
             foreach (var m in Maps)
                 foreach (var e in m.AllMaps)
                     if (e.elementIdentifierId == candidate) used.Add(ActionName(e.actionId));
-            for (int i = 0; i < Names.Length; i++)
+            for (int i = 0; i < Names.Count; i++)
                 if (Buttons(stick)[i].Value == candidate) used.Add(Names[i]);
             conflicts = String.Join(", ", used.ToArray());
             dirty = true;
