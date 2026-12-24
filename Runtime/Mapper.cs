@@ -14,8 +14,11 @@ namespace NoHotas
         void Heading(Transform parent, string title, float x, float y, float width, float height, bool center=false)
         {
             var t = Caption(parent,title,x,y,width,height,center);
+            t.font = headingFace;
+            t.fontSizeMax = HeadingSize;
+            t.fontSize = HeadingSize;
             t.fontStyle = FontStyles.Bold;
-            t.characterSpacing = 3;
+            t.characterSpacing = 1;
         }
 
         TextMeshProUGUI ButtonCell(Transform parent, string title, float x, float y, float width,
@@ -43,6 +46,7 @@ namespace NoHotas
                 dirty = true;
             });
             var label = Caption(cell,title,0,0,1,1,true);
+            label.font = buttonFace;
             cell.gameObject.SetActive(true);
             return label;
         }
@@ -67,12 +71,12 @@ namespace NoHotas
             var text = Caption(viewport,"",0,0,1,1);
             Fill(text.rectTransform);
             text.enableAutoSizing = false;
-            text.fontSize = 19;
+            text.fontSize = BodySize;
             searchInput = search.gameObject.AddComponent<TMP_InputField>();
             searchInput.textViewport = viewport;
             searchInput.targetGraphic = bg;
             searchInput.textComponent = text;
-            searchInput.pointSize = 19;
+            searchInput.pointSize = BodySize;
             searchInput.richText = false;
             searchInput.onValueChanged.AddListener(s => { filter=s; scrollTop=0; dirty=true; });
             search.gameObject.SetActive(true);

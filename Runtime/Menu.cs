@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.TextCore.LowLevel;
+using HarmonyLib;
 using UnityEngine.UI;
 
 namespace NoHotas
@@ -17,7 +17,9 @@ namespace NoHotas
     {
         HotasPage page;
         RectTransform body;
-        TMP_FontAsset face, fallback;
+        const int BodySize = 15;
+        const int HeadingSize = 16;
+        TMP_FontAsset face, buttonFace, headingFace, fallback;
         Texture2D cornerTexture;
         Sprite rounded;
         SettingsMenuButton controlsTab;
@@ -75,35 +77,53 @@ namespace NoHotas
             catch (Exception ex) { self.Logger.LogError(ex); }
         }
 
-        void PrepareFont()
+        static TMP_FontAsset MapperFont(object prefabs, string prefabName, object theme, string settingsName)
         {
-            if (face) return;
-            var source = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            try
+            if (theme != null)
             {
-                face = TMP_FontAsset.CreateFontAsset(source,96,10,GlyphRenderMode.SDFAA,2048,2048,
-                    AtlasPopulationMode.Dynamic,true);
-                if (!face || !face.material || !face.TryAddCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"))
-                    throw new InvalidOperationException("Missing glyphs");
-                face.name = "NO-HOTAS SDF";
-                face.fallbackFontAssetTable = new List<TMP_FontAsset>();
-                if (fallback) face.fallbackFontAssetTable.Add(fallback);
-                Logger.LogInfo("HOTAS text: 2048x2048 SDF, " + source.name);
+                var field = AccessTools.Field(theme.GetType(),settingsName);
+                var settings = field == null ? null : field.GetValue(theme);
+                if (settings != null)
+                {
+                    var font = AccessTools.Field(settings.GetType(),"_font");
+                    var asset = font == null ? null : font.GetValue(settings) as TMP_FontAsset;
+                    if (asset) return asset;
+                }
             }
-            catch (Exception ex)
-            {
-                ReleaseFont();
-                Logger.LogWarning("Using game's TMP font: " + ex.Message);
-            }
+            if (prefabs == null) return null;
+            var source = AccessTools.Field(prefabs.GetType(),prefabName);
+            var prefab = source == null ? null : source.GetValue(prefabs) as GameObject;
+            var label = prefab ? prefab.GetComponentInChildren<TMP_Text>(true) : null;
+            return label ? label.font : null;
         }
 
-        void ReleaseFont()
+        void PrepareFont()
         {
-            if (!face) return;
-            foreach (var texture in face.atlasTextures) if (texture) Destroy(texture);
-            if (face.material) Destroy(face.material);
-            Destroy(face);
-            face = null;
+            // Borrow the mapper's fonts, without changing its theme or owning its atlases.
+            face = buttonFace = headingFace = null;
+            try
+            {
+                var mapper = GameManager.controlMapper;
+                if (mapper)
+                {
+                    var field = AccessTools.Field(mapper.GetType(),"prefabs");
+                    var prefabs = field == null ? null : field.GetValue(mapper);
+                    var theme = mapper.useThemeSettings ? mapper.themeSettings : null;
+                    face = MapperFont(prefabs,"_inputGridLabel",theme,"_textSettings");
+                    buttonFace = MapperFont(prefabs,"_button",theme,"_buttonTextSettings");
+                    headingFace = MapperFont(prefabs,"_inputGridHeaderLabel",theme,"_textSettings");
+                }
+            }
+            catch (Exception ex) { Logger.LogWarning("Mapper font lookup: " + ex.Message); }
+            if (!face && GameManager.controlMapperCanvas)
+            {
+                var label = GameManager.controlMapperCanvas.GetComponentInChildren<TMP_Text>(true);
+                if (label) face = label.font;
+            }
+            if (!face) face = fallback;
+            if (!buttonFace) buttonFace = face;
+            if (!headingFace) headingFace = face;
+            if (face) Logger.LogInfo("HOTAS text: " + face.name + ", buttons: " + buttonFace.name);
         }
 
         static Image Surface(RectTransform r, float gray)
@@ -183,8 +203,9 @@ namespace NoHotas
             t.font = face ? face : fallback;
             t.color = Color.white;
             t.enableAutoSizing = true;
-            t.fontSizeMin = 11;
-            t.fontSizeMax = 21;
+            t.fontSizeMin = 10;
+            t.fontSizeMax = BodySize;
+            t.fontSize = BodySize;
             t.alignment = center ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
             t.raycastTarget = false;
             t.richText = false;
