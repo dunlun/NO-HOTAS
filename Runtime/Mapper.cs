@@ -85,7 +85,7 @@ namespace NoHotas
 
         void RefreshPage()
         {
-            int count = Pilot.controllers.Joysticks.Count;
+            int count = available.Count;
             if (layoutSize != body.rect.size || deviceCount != count)
             {
                 layoutSize = body.rect.size;
@@ -105,7 +105,7 @@ namespace NoHotas
                     Destroy(child);
                 }
                 searchInput.interactable = !listening;
-                if (stick == null) Heading(body,"No joystick assigned. Add a controller in Controls.",0,0,1,.09f);
+                if (editing == null) Heading(body,"Waiting for input devices...",0,0,1,.09f);
                 else if (listening) CaptureView();
                 else Browse();
             }
@@ -115,34 +115,65 @@ namespace NoHotas
 
         void CaptureView()
         {
-            Heading(body,"Controller:  " + stick.name,0,0,1,.06f);
+            Heading(body,"Editing:  " + editing.name,0,0,1,.06f);
             Heading(body,direct>=0 ? Names[direct] : target.name,0,.12f,1,.07f);
-            ButtonCell(body,"Cancel",0,.53f,.17f,.07f,Cancel);
+            if (editing is Keyboard && direct>AirbrakeSlot)
+                Caption(body,"Additional key. The mod's own shortcut stays active: "+modKeys[direct-AirbrakeSlot-1],
+                    0,.61f,1,.07f);
+            ButtonCell(body,"Cancel",0,.82f,.17f,.07f,Cancel);
             if (candidate<0)
             {
+                if (editing is Mouse)
+                {
+                    if (target!=null && target.type==InputActionType.Axis && replacing==null)
+                    {
+                        ButtonCell(body,"Axis",0,.20f,.2f,.07f,() => axis=true,axis);
+                        ButtonCell(body,"Button",.21f,.20f,.2f,.07f,() => axis=false,!axis);
+                    }
+                    var elements = axis ? Analog.AxisElementIdentifiers : editing.ButtonElementIdentifiers;
+                    for (int i=0; i<elements.Count; i++)
+                    {
+                        var element = elements[i];
+                        ButtonCell(body,element.name,(i%4)*.245f,.30f+(i/4)*.08f,.245f,.075f,
+                            delegate { candidate=element.id; CheckCandidate(); });
+                    }
+                    return;
+                }
                 var message = Caption(body,"",0,.21f,1,.07f);
-                live.Add(() => message.text = (axis ? "Move an axis" : "Press a controller button") +
+                live.Add(() => message.text = (editing is Keyboard ? (direct<0 ? "Press a key or shortcut" : "Press a single key") :
+                    axis ? "Move an axis" : "Press a controller button") +
                     "   (" + Mathf.CeilToInt(deadline-Time.unscaledTime) + " s)");
                 return;
             }
-            Caption(body,Label(candidate),0,.21f,.45f,.07f);
+            Caption(body,editing is Keyboard ? Keyboard.GetKeyName(((Keyboard)editing).GetKeyCodeById(candidate),modifiers)
+                : Label(editing,candidate),0,.21f,.45f,.07f);
             if (axis)
             {
                 var reading = Caption(body,"",.46f,.21f,.16f,.07f,true);
-                live.Add(() => reading.text = (stick.GetAxisById(candidate)*(invert ? -1 : 1)).ToString("F2"));
+                live.Add(() => reading.text = (Analog.GetAxisById(candidate)*(invert ? -1 : 1)).ToString("F2"));
                 ButtonCell(body,invert ? "Inverted" : "Invert",.63f,.21f,.16f,.07f,() => invert=!invert,invert);
+            }
+            else if (target!=null && target.type==InputActionType.Axis)
+            {
+                ButtonCell(body,"Negative (-)",.46f,.21f,.2f,.07f,() => direction=Pole.Negative,direction==Pole.Negative);
+                ButtonCell(body,"Positive (+)",.67f,.21f,.2f,.07f,() => direction=Pole.Positive,direction==Pole.Positive);
             }
             if (conflicts.Length>0)
                 Caption(body,"Already used by: " + conflicts + (direct>=0 ? ". Duplicate direct buttons move." : ". Existing uses of this input stay assigned."),
                     0,.31f,1,.13f).color = new Color(1,.8f,.55f);
-            ButtonCell(body,conflicts.Length==0 ? "Apply" : "Apply anyway",.18f,.53f,.22f,.07f,Apply);
+            ButtonCell(body,conflicts.Length==0 ? "Apply" : "Apply anyway",.18f,.82f,.22f,.07f,Apply);
+        }
+
+        readonly List<Controller> comparison = new List<Controller>();
+        static string DeviceName(Controller device)
+        {
+            return device is Keyboard ? "Keyboard" : device is Mouse ? "Mouse" : device.name;
         }
 
         void Browse()
         {
-            var sticks = Pilot.controllers.Joysticks;
-            Heading(body,"Controller:  " + stick.name,0,0,.49f,.048f);
-            Heading(body,"Assigned Controllers:",.51f,0,.49f,.048f);
+            Heading(body,"Editing:  " + DeviceName(editing),0,0,.49f,.048f);
+            Heading(body,"Input devices:",.51f,0,.49f,.048f);
             if (map != null)
                 ButtonCell(body,ReInput.mapping.GetMapCategory(map.categoryId).name + " / " + map.layoutId +
                     (map.enabled ? "   active" : "   inactive") + "   >",0,.05f,.31f,.063f,delegate {
@@ -150,15 +181,16 @@ namespace NoHotas
                     map = maps[(maps.IndexOf(map)+1)%maps.Count];
                     scrollTop = 0;
                 });
-            if (sticks.Count>3)
-                ButtonCell(body,"Next device",.32f,.05f,.17f,.063f,() => Select(sticks[(sticks.IndexOf(stick)+1)%sticks.Count]));
-            int first = sticks.IndexOf(stick)/3*3;
-            float width = .49f/Mathf.Min(3,sticks.Count);
-            for (int i=first; i<Math.Min(sticks.Count,first+3); i++)
+            if (available.Count>3)
+                ButtonCell(body,"Next device",.32f,.05f,.17f,.063f,() => Select(available[(available.IndexOf(editing)+1)%available.Count]));
+            float width = .49f/Mathf.Min(3,available.Count);
+            comparison.Clear();
+            for (int i=0; i<Math.Min(available.Count,3); i++)
             {
-                var device = sticks[i];
-                ButtonCell(body,device.name,.51f+(i-first)*width,.05f,Mathf.Min(.27f,width),.063f,
-                    () => Select(device),device==stick);
+                var device = i==2 && editing is Joystick ? editing : available[i];
+                ButtonCell(body,DeviceName(device),.51f+i*width,.05f,Mathf.Min(.27f,width),.063f,
+                    () => Select(device),device==editing);
+                if (device!=editing) comparison.Add(device);
             }
             Heading(body,"Categories:",0,.12f,.25f,.046f);
             Caption(body,failed ? "Direct controls unavailable. See BepInEx log." :
@@ -176,9 +208,9 @@ namespace NoHotas
                 },category==i && filter.Length==0);
             }
             Heading(body,"Actions",0,.244f,.26f,.055f);
-            Heading(body,"Keyboard",.26f,.244f,.20f,.055f,true);
-            Heading(body,"Mouse",.46f,.244f,.13f,.055f,true);
-            Heading(body,"Controller",.59f,.244f,.20f,.055f,true);
+            for (int i=0; i<comparison.Count; i++)
+                Heading(body,DeviceName(comparison[i]),.26f+i*.33f/comparison.Count,.244f,.33f/comparison.Count,.055f,true);
+            Heading(body,DeviceName(editing),.59f,.244f,.20f,.055f,true);
             Heading(body,"Options",.79f,.244f,.18f,.055f,true);
             var rows = new List<Action<RectTransform>>();
             if (filter.Length==0)
@@ -196,8 +228,7 @@ namespace NoHotas
                 int slot = i;
                 if ((category==0 || filter.Length>0) && Match(Names[i])) rows.Add(r => DirectRow(r,slot));
             }
-            var keyboard = References(Pilot.controllers.Keyboard);
-            var mouse = References(Pilot.controllers.Mouse);
+            var other = comparison.ConvertAll(References);
             if (map != null) foreach (var item in ReInput.mapping.UserAssignableActions)
             {
                 var action = item;
@@ -206,9 +237,9 @@ namespace NoHotas
                 foreach (var binding in map.AllMaps)
                 {
                     var e = binding;
-                    if (e.actionId==action.id) rows.Add(r => GameRow(r,action,e,keyboard,mouse));
+                    if (e.actionId==action.id) rows.Add(r => GameRow(r,action,e,other));
                 }
-                if (start==rows.Count) rows.Add(r => GameRow(r,action,null,keyboard,mouse));
+                if (start==rows.Count) rows.Add(r => GameRow(r,action,null,other));
             }
             if (rows.Count==0) Caption(body,"No matches",0,.32f,1,.08f);
             else Table(rows);
@@ -224,7 +255,7 @@ namespace NoHotas
                 foreach (var e in m.AllMaps)
                 {
                     string old;
-                    string name = e.elementIdentifierName;
+                    string name = BindingName(controller,e);
                     if (!values.TryGetValue(e.actionId,out old)) values[e.actionId] = name;
                     else if (old!=name) values[e.actionId] = old+"  /  "+name;
                 }
@@ -290,14 +321,19 @@ namespace NoHotas
 
         void DirectRow(RectTransform r, int slot)
         {
-            var entry = Buttons(stick)[slot];
-            var mode = tapModes[stick][slot];
-            int id = entry.Value;
+            Buttons(editing);
+            var mode = tapModes[editing][slot];
+            int id = DirectId(editing,slot);
             Caption(r,Names[slot],0,0,.268f,1);
-            ReferenceCell(r,slot>AirbrakeSlot ? modKeys[slot-AirbrakeSlot-1] :
-                slot==AirbrakeSlot ? brakeKey.Value.ToString() : "",.268f,.206f);
-            ReferenceCell(r,"",.474f,.134f);
-            string name = Label(id);
+            for (int i=0; i<comparison.Count; i++)
+            {
+                var other = comparison[i];
+                int button = DirectId(other,slot);
+                string text = button<0 ? "" : Label(other,button);
+                if (other is Keyboard && slot>AirbrakeSlot) text = modKeys[slot-AirbrakeSlot-1]+(text=="" ? "" : " / "+text);
+                ReferenceCell(r,text,.268f+i*.34f/comparison.Count,.34f/comparison.Count);
+            }
+            string name = Label(editing,id);
             var state = ButtonCell(r,name,.608f,0,.206f,1,() => StartCapture(null,slot));
             if (slot>=AirbrakeSlot) ReferenceCell(r,slot==AirbrakeSlot || slot==rangeSlot ? "Hold" : "Tap",.814f,.09f);
             else ButtonCell(r,mode.Value ? "Tap" : "Hold",.814f,0,.09f,1,delegate {
@@ -305,30 +341,40 @@ namespace NoHotas
                 status = Names[slot] + (mode.Value ? ": one short pulse per press." : ": deploy while held.");
             });
             if (id<0) return;
-            live.Add(() => state.text = stick.GetButtonIndexById(id)>=0 && stick.GetButtonById(id) ? name+"  ON" : name);
-            ButtonCell(r,"Remove",.904f,0,.096f,1,() => { entry.Value=-1; status=Names[slot]+" removed."; });
+            live.Add(() => state.text = editing.GetButtonIndexById(id)>=0 && editing.GetButtonById(id) ? name+"  ON" : name);
+            ButtonCell(r,"Remove",.904f,0,.096f,1,() => { AssignDirect(slot,-1); status=Names[slot]+" removed."; });
+        }
+
+        static string BindingName(Controller device,ActionElementMap e)
+        {
+            string name = device is Keyboard ? Keyboard.GetKeyName(e.keyCode,e.modifierKeyFlags) : e.elementIdentifierName;
+            var action = ReInput.mapping.GetAction(e.actionId);
+            if (action!=null && action.type==InputActionType.Axis && e.elementType==ControllerElementType.Button)
+                name += e.axisContribution==Pole.Negative ? " (-)" : " (+)";
+            return name;
         }
 
         void GameRow(RectTransform r, InputAction action, ActionElementMap e,
-            Dictionary<int,string> keyboard, Dictionary<int,string> mouse)
+            List<Dictionary<int,string>> other)
         {
-            string key, pointer;
-            keyboard.TryGetValue(action.id,out key);
-            mouse.TryGetValue(action.id,out pointer);
             Caption(r,action.name,0,0,.268f,1);
-            ReferenceCell(r,key,.268f,.206f);
-            ReferenceCell(r,pointer,.474f,.134f);
+            for (int i=0; i<other.Count; i++)
+            {
+                string text;
+                other[i].TryGetValue(action.id,out text);
+                ReferenceCell(r,text,.268f+i*.34f/other.Count,.34f/other.Count);
+            }
             if (e==null)
             {
-                ButtonCell(r,action.type==InputActionType.Axis ? "+ Axis" : "+ Button",.608f,0,.206f,1,
+                ButtonCell(r,editing is Keyboard ? "+ Key" : action.type==InputActionType.Axis ? "+ Axis" : "+ Button",.608f,0,.206f,1,
                     () => StartCapture(action,-1));
                 return;
             }
             bool analog = e.elementType==ControllerElementType.Axis;
-            string name = e.elementIdentifierName;
+            string name = BindingName(editing,e);
             var value = ButtonCell(r,name,.608f,0,.165f,1,() => StartCapture(action,-1,e));
-            live.Add(() => value.text = name + (analog ? "  "+stick.GetAxisById(e.elementIdentifierId).ToString("F2") :
-                stick.GetButtonById(e.elementIdentifierId) ? "  ON" : ""));
+            live.Add(() => value.text = name + (analog ? "  "+Analog.GetAxisById(e.elementIdentifierId).ToString("F2") :
+                editing.GetButtonById(e.elementIdentifierId) ? "  ON" : ""));
             ButtonCell(r,"+",.773f,0,.041f,1,() => StartCapture(action,-1));
             if (analog) ButtonCell(r,e.invert ? "Inverted" : "Invert",.814f,0,.09f,1,
                 delegate { e.invert=!e.invert; SaveMap(); },e.invert);

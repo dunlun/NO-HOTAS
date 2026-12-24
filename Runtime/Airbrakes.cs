@@ -41,10 +41,11 @@ namespace NoHotas
             if (brakeKey.Value != KeyCode.None && Input.GetKey(brakeKey.Value) &&
                 (brakeKey.Value != KeyCode.Backslash || !(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)))) return true;
             if (!ReInput.isReady) return false;
-            var sticks = Pilot.controllers.Joysticks;
-            for (int i = 0; i < sticks.Count; i++)
+            var player = Pilot;
+            for (int i = 1; i < player.controllers.Joysticks.Count+2; i++)
             {
-                var j = sticks[i];
+                var j = DeviceAt(player,i);
+                if (j==null) continue;
                 int id = Buttons(j)[AirbrakeSlot].Value;
                 if (id >= 0 && j.GetButtonIndexById(id) >= 0 && j.GetButtonById(id)) return true;
             }

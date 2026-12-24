@@ -1,4 +1,4 @@
-# NO-HOTAS 0.7.0 — test build
+# NO-HOTAS 0.8.0 — test build
 
 Requires Nuclear Option and BepInEx 5. CNO-EVIL is optional.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
@@ -14,11 +14,11 @@ Flares, ECM and chaff require actual equipment on the aircraft. Decoys appear in
 
 ## Bind controls
 
-1. Open **Settings > HOTAS**. The tab uses the game's Settings navigation. Switching tabs or leaving Settings cancels pending capture. The old Ctrl+F5 overlay has been removed. If a device is missing, check Controls and InputDeviceLock. The editor only lists joysticks assigned to player 0.
-2. Select your stick, throttle or pedals under **Assigned Controllers**. With more than three devices, **Next device** cycles through the list. The button below the controller name cycles maps. The initial choice favors the active map with the most bindings.
-3. Choose **Defense**, **Flight**, **Weapons**, **View**, **Map** or **Other**. Search finds actions across all categories. Selecting a category clears the search. Scroll the table with the wheel or scrollbar. Keyboard and mouse columns show active mappings in the same map category for reference.
-4. Click an assigned controller input to replace it, or **+** to add another. For an empty row, choose **+ Button** or **+ Axis**. Press the button or move the axis, check the reading and conflicts, then apply. **Cancel** discards the pending change. Capture expires after 12 seconds.
-5. Invert and Remove take effect immediately. **Done** returns to Controls. Use the game's mapper there for keyboard and mouse changes, split axes, restoring defaults and calibration.
+1. Open **Settings > HOTAS**. With no joystick assigned, the editor starts on Keyboard. Switching tabs or leaving Settings cancels pending capture.
+2. Select **Keyboard**, **Mouse** or an assigned joystick under **Input devices**. **Next device** cycles through additional sticks, throttles and pedals. The button below **Editing** cycles maps. The selected device is editable next to **Options**. Other columns show bindings for comparison.
+3. Choose **Defense**, **Flight**, **Weapons**, **View**, **Map**, **Other** or **Mods**. Search covers all categories. Click an assignment to replace it, or **+** to add another. Scroll with the wheel or scrollbar.
+4. On Keyboard, press a key or a modifier shortcut for a game action. Release a modifier by itself to bind it alone. For a digital axis, choose **Positive** or **Negative**; add a second binding for the other direction. On Mouse, choose a button or axis from the picker. On a joystick, press a button or move an axis.
+5. Review conflicts and choose **Apply**. **Cancel** discards the pending change. Keyboard and joystick capture expires after 12 seconds. Invert and Remove take effect immediately. **Done** returns to Controls for calibration and restoring defaults.
 
 Native edits use Rewired's controller save provider. Check persistence after restarting. Removing the plugin leaves native edits in place; remove those mappings in Controls to undo them.
 
@@ -26,13 +26,13 @@ Native edits use Rewired's controller save provider. Check persistence after res
 
 At 0% throttle, airbrakes stay retracted. Hold **Backslash** (`\`) to deploy at any throttle and release to retract. Ctrl+Backslash is reserved for display controls. Wheel brakes and automatic deployment with reverse thrust retain their original behavior.
 
-To assign a joystick button, open **Settings > HOTAS > Flight > Airbrake**, click **Unbound**, press the button and apply. Avoid sharing it with **Brake** or another action. This binding works across maps on the assigned device.
+Open **Settings > HOTAS > Flight > Airbrake** to change the default key or assign a mouse or joystick button. Avoid sharing it with **Brake** or another action. This binding works across maps on the assigned device.
 
-In `BepInEx/config/local.nuclearoption.hotas.cfg` under `[Flight]`, change `AirbrakeKey` to another Unity KeyCode or `None` for joystick only. Set `SeparateAirbrake = false` to restore automatic deployment at idle. Restart after editing.
+In `BepInEx/config/local.nuclearoption.hotas.cfg` under `[Flight]`, `AirbrakeKey` stores the keyboard binding. `None` disables that key. Set `SeparateAirbrake = false` to restore automatic deployment at idle. Restart after editing the file.
 
 ## Direct countermeasures
 
-Click **Unbound** alongside Flares, ECM, Chaff or Decoys. Press a joystick button and apply. These assignments work across maps on that assigned device. Each button can have only one direct action. Avoid sharing it with a native action; both may run. No buttons are assigned by default.
+Click **Unbound** alongside Flares, ECM, Chaff or Decoys. Choose a single key, mouse button or joystick button and apply. These assignments work across maps on that assigned device. Each button can have only one direct action. Avoid sharing it with a native action; both may run. No countermeasure buttons are assigned by default.
 
 In **Defense**, click **Hold** beside an action to switch it to **Tap**. Modes save separately per action and device. Hold (default) deploys while pressed. Tap sends one short trigger pulse per press, even if you keep holding. For ECM this gives a brief burst. Release and press again to repeat.
 
@@ -42,7 +42,7 @@ Direct assignments live in `BepInEx/config/local.nuclearoption.hotas.cfg`. Devic
 
 ## Mods
 
-Open **Settings > HOTAS > Mods**. Choose a device, click **Unbound**, press a button and choose **Apply**. Search also finds mod actions. Button assignments start empty and use the same conflict and removal controls as direct countermeasures. Keyboard shortcuts stay active. Avoid sharing a button with a native action.
+Open **Settings > HOTAS > Mods**. Choose a device, click **Unbound**, select a single key or button and choose **Apply**. Search also finds mod actions. These extra bindings do not replace the source mod's own keyboard shortcuts. Avoid sharing a button with a native action.
 
 - **NO-GPD 0.9.0**: Place, Cycle, Remove and Clear all. Clear all deletes every marker with one press. Native Select and Cancel stay in the regular controls.
 - **CNO-Extensions**: toggle displays and switch VL-49 outer stores displays.

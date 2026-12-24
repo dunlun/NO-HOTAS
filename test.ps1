@@ -47,6 +47,11 @@ if (Test-Path -LiteralPath $cnoPath) {
         Write-Output 'Optional CNO-EVIL API matched.'
     } finally { $cno.Dispose() }
 }
+$exe = "$PSScriptRoot\bin\DeviceChecks.exe"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\DeviceInput.cs" "$PSScriptRoot\DeviceChecks.cs"
+if ($LASTEXITCODE) { throw 'Device test compilation failed' }
+& $exe
+if ($LASTEXITCODE) { throw 'Device checks failed' }
 $exe = "$PSScriptRoot\bin\Checks.exe"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\Direct.cs" "$PSScriptRoot\Runtime\Categories.cs" "$PSScriptRoot\Tests.cs"
 if ($LASTEXITCODE) { throw 'Test compilation failed' }

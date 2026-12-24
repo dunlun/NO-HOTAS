@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.7.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.8.0.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.7.0")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.8.0")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -18,9 +18,14 @@ namespace NoHotas
         const string CnoId = "com.cnoevil.nuclearoption.overhaul";
         static Plugin self;
         Harmony harmony;
-        readonly Dictionary<Joystick, ConfigEntry<int>[]> devices = new Dictionary<Joystick, ConfigEntry<int>[]>();
-        readonly Dictionary<Joystick, ConfigEntry<bool>[]> tapModes = new Dictionary<Joystick, ConfigEntry<bool>[]>();
-        Joystick stick;
+        readonly Dictionary<Controller, ConfigEntry<int>[]> devices = new Dictionary<Controller, ConfigEntry<int>[]>();
+        readonly Dictionary<Controller, ConfigEntry<bool>[]> tapModes = new Dictionary<Controller, ConfigEntry<bool>[]>();
+        Controller editing;
+        readonly List<Controller> available = new List<Controller>();
+        ControllerWithAxes Analog { get { return editing as ControllerWithAxes; } }
+        Pole direction;
+        ModifierKeyFlags modifiers;
+        int pendingModifier;
         ControllerMap map;
         bool open;
         string status = "Select a controller, then choose an action.";
@@ -64,12 +69,13 @@ namespace NoHotas
             self = null;
         }
 
-        ConfigEntry<int>[] Buttons(Joystick j)
+        ConfigEntry<int>[] Buttons(Controller j)
         {
             ConfigEntry<int>[] entries;
             if (devices.TryGetValue(j, out entries)) return entries;
-            string key = j.deviceInstanceGuid.ToString("N");
-            if (j.deviceInstanceGuid == Guid.Empty)
+            string key = j.type.ToString();
+            if (j is Joystick) key = j.deviceInstanceGuid.ToString("N");
+            if (j is Joystick && j.deviceInstanceGuid == Guid.Empty)
                 key = "Slot_" + j.id + "_" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(j.hardwareIdentifier ?? j.name)).TrimEnd('=');
             entries = new ConfigEntry<int>[Names.Count];
             var modes = new ConfigEntry<bool>[Names.Count];
@@ -92,12 +98,12 @@ namespace NoHotas
 
         int Held(Player p)
         {
-            var sticks = p.controllers.Joysticks;
             int count = cno == null ? 3 : AirbrakeSlot;
             int best = count;
-            for (int n = 0; n < sticks.Count; n++)
+            for (int n = 0; n < p.controllers.Joysticks.Count+2; n++)
             {
-                var j = sticks[n];
+                var j = DeviceAt(p,n);
+                if (j == null) continue;
                 var entries = Buttons(j);
                 var modes = tapModes[j];
                 for (int i = 0; i < best; i++)
@@ -111,16 +117,21 @@ namespace NoHotas
         }
 
         static Player Pilot { get { return ReInput.players.GetPlayer(0); } }
-        IList<ControllerMap> Maps { get { return Pilot.controllers.maps.GetMaps(stick); } }
-        void Select(Joystick j)
+        IList<ControllerMap> Maps { get { return Pilot.controllers.maps.GetMaps(editing); } }
+        void Select(Controller j)
         {
             Cancel();
-            stick = j;
+            int categoryId = map == null ? -1 : map.categoryId;
+            editing = j;
             map = null;
             scrollTop = 0;
             if (j == null) return;
             foreach (var m in Maps)
+            {
+                if (m.categoryId == categoryId) { map = m; break; }
                 if (map == null || (m.enabled && (!map.enabled || m.AllMaps.Count > map.AllMaps.Count))) map = m;
+            }
+            status = "Editing " + j.name + ". Select a binding to change it.";
         }
 
         void Update()
@@ -129,13 +140,23 @@ namespace NoHotas
             if (owner && (!GameManager.flightControlsEnabled || !Application.isFocused || failed ||
                 Time.frameCount - lastQuery > 1)) Release();
             if (!open || !page) return;
-            var sticks = Pilot.controllers.Joysticks;
-            if (stick == null ? sticks.Count > 0 : !sticks.Contains(stick) ||
+            var player = Pilot;
+            int next = 0;
+            for (int i=0; i<player.controllers.Joysticks.Count+2; i++)
+            {
+                var device = DeviceAt(player,i);
+                if (device == null) continue;
+                if (next == available.Count) available.Add(device);
+                else if (available[next] != device) { available[next]=device; dirty=true; }
+                next++;
+            }
+            if (available.Count>next) available.RemoveRange(next,available.Count-next);
+            if (editing == null ? available.Count > 0 : !available.Contains(editing) ||
                 (map != null && !Maps.Contains(map)) || (map == null && Maps.Count > 0))
-                Select(stick != null && sticks.Contains(stick) ? stick : sticks.Count == 0 ? null : sticks[0]);
+                Select(PreferredDevice(player,available,editing));
             if (listening && candidate < 0)
             {
-                if (!Application.isFocused || Time.unscaledTime > deadline) { Cancel(); status = "Capture cancelled."; }
+                if (!Application.isFocused || (!(editing is Mouse) && Time.unscaledTime > deadline)) { Cancel(); status = "Capture cancelled."; }
                 else Capture();
             }
             RefreshPage();
@@ -147,6 +168,8 @@ namespace NoHotas
             candidate = direct = -1;
             target = null;
             replacing = null;
+            modifiers = ModifierKeyFlags.None;
+            pendingModifier = -1;
             conflicts = "";
             dirty = true;
         }
@@ -158,12 +181,14 @@ namespace NoHotas
             target = action;
             replacing = existing;
             direct = special;
-            axis = existing != null ? existing.elementType == ControllerElementType.Axis :
-                action != null && action.type == InputActionType.Axis;
+            direction = existing == null ? Pole.Positive : existing.axisContribution;
+            axis = !(editing is Keyboard) && (existing != null ? existing.elementType == ControllerElementType.Axis :
+                action != null && action.type == InputActionType.Axis);
             invert = existing != null && existing.invert;
             deadline = Time.unscaledTime + 12;
-            baseline = new float[stick.AxisElementIdentifiers.Count];
-            for (int i = 0; i < baseline.Length; i++) baseline[i] = stick.GetAxisById(stick.AxisElementIdentifiers[i].id);
+            if (!axis || editing is Mouse) return;
+            baseline = new float[Analog.AxisElementIdentifiers.Count];
+            for (int i = 0; i < baseline.Length; i++) baseline[i] = Analog.GetAxisById(Analog.AxisElementIdentifiers[i].id);
         }
 
         static string ActionName(int id)
@@ -174,26 +199,33 @@ namespace NoHotas
 
         void Capture()
         {
-            if (axis)
+            if (editing is Mouse) return; // Explicit picker: menu clicks and pointer travel must not bind themselves.
+            if (editing is Keyboard) CaptureKey((Keyboard)editing);
+            else if (axis)
             {
                 float largest = .35f;
                 for (int i = 0; i < baseline.Length; i++)
                 {
-                    float delta = Mathf.Abs(stick.GetAxisById(stick.AxisElementIdentifiers[i].id)-baseline[i]);
+                    float delta = Mathf.Abs(Analog.GetAxisById(Analog.AxisElementIdentifiers[i].id)-baseline[i]);
                     if (delta <= largest) continue;
                     largest = delta;
-                    candidate = stick.AxisElementIdentifiers[i].id;
+                    candidate = Analog.AxisElementIdentifiers[i].id;
                 }
             }
-            else foreach (var b in stick.ButtonElementIdentifiers)
-                if (stick.GetButtonDownById(b.id)) { candidate = b.id; break; }
+            else foreach (var b in editing.ButtonElementIdentifiers)
+                if (editing.GetButtonDownById(b.id)) { candidate = b.id; break; }
+            CheckCandidate();
+        }
+
+        void CheckCandidate()
+        {
             if (candidate < 0) return;
             var used = new List<string>();
             foreach (var m in Maps)
                 foreach (var e in m.AllMaps)
-                    if (e.elementIdentifierId == candidate) used.Add(ActionName(e.actionId));
+                    if (e != replacing && e.elementIdentifierId == candidate) used.Add(ActionName(e.actionId));
             for (int i = 0; i < Names.Count; i++)
-                if (Buttons(stick)[i].Value == candidate) used.Add(Names[i]);
+                if (i != direct && DirectId(editing,i) == candidate) used.Add(Names[i]);
             conflicts = String.Join(", ", used.ToArray());
             dirty = true;
         }
@@ -204,7 +236,7 @@ namespace NoHotas
             try
             {
                 if (ReInput.userDataStore == null) return;
-                ReInput.userDataStore.SaveControllerData(Pilot.id, ControllerType.Joystick, stick.id);
+                ReInput.userDataStore.SaveControllerData(Pilot.id, editing.type, editing.id);
                 status = "Controller changes sent to Rewired for saving.";
             }
             catch (Exception ex) { Logger.LogError(ex); status = "Save failed. Change is live for this session."; }
@@ -214,33 +246,47 @@ namespace NoHotas
         {
             if (direct >= 0)
             {
-                var entries = Buttons(stick);
-                for (int i = 0; i < entries.Length; i++)
-                    if (entries[i].Value == candidate) entries[i].Value = -1;
-                entries[direct].Value = candidate;
+                for (int i = 0; i < Names.Count; i++)
+                    if (i != direct && DirectId(editing,i) == candidate) AssignDirect(i,-1);
+                AssignDirect(direct,candidate);
                 status = Names[direct] + " saved.";
             }
             else
             {
                 foreach (var e in map.AllMaps)
-                    if (e.actionId == target.id && e.elementIdentifierId == candidate)
+                    if (e.actionId == target.id && e.elementIdentifierId == candidate &&
+                        e.axisContribution == direction && e.modifierKeyFlags == modifiers)
                     { status = "Already assigned."; Cancel(); return; }
-                var kind = axis ? ControllerElementType.Axis : ControllerElementType.Button;
-                bool changed = replacing == null
-                    ? map.CreateElementMap(target.id, Pole.Positive, candidate, kind, AxisRange.Full, invert)
-                    : map.ContainsElementMap(replacing) && map.ReplaceElementMap(replacing.id, target.id,
-                        replacing.axisContribution, candidate, kind, replacing.axisRange, invert);
-                if (changed) SaveMap();
+                if (WriteBinding()) SaveMap();
                 else status = "Rewired rejected this binding.";
             }
             Cancel();
         }
 
         bool Match(string text) { return text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0; }
-        string Label(int id)
+        int DirectId(Controller device,int slot)
+        {
+            if (device is Keyboard && slot==AirbrakeSlot && brakeKey!=null)
+            {
+                if (brakeKey.Value==KeyCode.None) return -1;
+                var key = ((Keyboard)device).GetElementIdentifierByKeyCode(brakeKey.Value);
+                return key==null ? -1 : key.id;
+            }
+            return Buttons(device)[slot].Value;
+        }
+
+        void AssignDirect(int slot,int id)
+        {
+            if (editing is Keyboard && slot==AirbrakeSlot && brakeKey!=null)
+                brakeKey.Value = id<0 ? KeyCode.None : ((Keyboard)editing).GetKeyCodeById(id);
+            else Buttons(editing)[slot].Value = id;
+        }
+
+        string Label(Controller device,int id)
         {
             if (id < 0) return "Unbound";
-            var element = stick.GetElementIdentifierById(id);
+            if (device is Keyboard) return Keyboard.GetKeyName(((Keyboard)device).GetKeyCodeById(id),ModifierKeyFlags.None);
+            var element = device.GetElementIdentifierById(id);
             return element == null ? "Missing #" + id : element.name + "  [" + id + "]";
         }
 

@@ -13,4 +13,4 @@ $out = New-Item -ItemType Directory -Force "$PSScriptRoot\bin\BepInEx\plugins\NO
 $sources = (Get-ChildItem "$PSScriptRoot\Runtime\*.cs").FullName
 & $compiler /nologo /noconfig /nostdlib /target:library /optimize+ /codepage:65001 "/out:$out\NoHotas.dll" @refs @sources
 if ($LASTEXITCODE) { throw 'Build failed' }
-Compress-Archive -Path "$PSScriptRoot\bin\BepInEx","$PSScriptRoot\README.md" -DestinationPath "$PSScriptRoot\NO-HOTAS-0.7.0-test.zip" -Force
+Compress-Archive -Path "$PSScriptRoot\bin\BepInEx","$PSScriptRoot\README.md" -DestinationPath "$PSScriptRoot\NO-HOTAS-0.8.0-test.zip" -Force
