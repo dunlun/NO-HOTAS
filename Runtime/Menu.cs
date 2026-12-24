@@ -22,7 +22,9 @@ namespace NoHotas
         Image fieldStyle, panelStyle;
         bool dirty;
         int scrollTop;
-        const int Capacity = 10;
+        const int Capacity = 12;
+        const float RowHeight = .046f;
+        Vector2 layoutSize;
         readonly List<Action> live = new List<Action>();
 
         static void AddTab(SettingsMenu __instance)
@@ -145,7 +147,7 @@ namespace NoHotas
             }
             t.resizeTextForBestFit = true;
             t.resizeTextMinSize = 9;
-            t.resizeTextMaxSize = labelStyle ? Mathf.Max(12,labelStyle.fontSize) : 20;
+            t.resizeTextMaxSize = labelStyle ? Mathf.Clamp(labelStyle.fontSize,12,16) : 16;
             t.alignment = center ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
             t.raycastTarget = false;
             t.supportRichText = false;
@@ -153,8 +155,18 @@ namespace NoHotas
             return t;
         }
 
-        void Click(string text, float x, float y, float w, float h, Action run)
+        void Click(string text, float x, float y, float w, float h, Action run, float maxWidth = 94)
         {
+            // Center a compact control in each cell even on wide or high-DPI canvases.
+            if (layoutSize.x > 0 && layoutSize.y > 0)
+            {
+                float width = Mathf.Min(w,(maxWidth+6)/layoutSize.x);
+                float height = Mathf.Min(.06f,Mathf.Clamp(h*layoutSize.y,25,32)/layoutSize.y);
+                x += (w-width)*.5f;
+                y += (h-height)*.5f;
+                w = width;
+                h = height;
+            }
             var r = Box(body,text,x,y,w,h);
             var bg = Surface(r,buttonStyle.targetGraphic as Image);
             var b = r.gameObject.AddComponent<Button>();
@@ -175,7 +187,7 @@ namespace NoHotas
                 caption.richText = false;
                 caption.enableAutoSizing = true;
                 caption.fontSizeMin = 9;
-                caption.fontSizeMax = Mathf.Max(12,tmp.fontSize);
+                caption.fontSizeMax = Mathf.Clamp(tmp.fontSize,12,15);
                 caption.text = text;
             }
             else
@@ -187,7 +199,7 @@ namespace NoHotas
                     caption.font = sample.font;
                     caption.fontStyle = sample.fontStyle;
                     caption.color = sample.color;
-                    caption.resizeTextMaxSize = Mathf.Max(12,sample.fontSize);
+                    caption.resizeTextMaxSize = Mathf.Clamp(sample.fontSize,12,15);
                 }
             }
             b.onClick.AddListener(delegate { if (!dirty && page) { run(); dirty = true; } });
@@ -197,24 +209,25 @@ namespace NoHotas
         {
             for (int i = root.childCount-1; i >= 0; --i) Destroy(root.GetChild(i).gameObject);
             if (panelStyle && !root.GetComponent<Image>()) Surface(root,panelStyle).raycastTarget = false;
-            Caption(root,"HOTAS",.02f,.01f,.24f,.07f);
-            Caption(root,"Search",.28f,.01f,.16f,.07f,true);
-            var search = Box(root,"Search",.44f,.01f,.54f,.07f);
+            Caption(root,"HOTAS",.04f,.012f,.28f,.05f);
+            Caption(root,"Search",.47f,.012f,.12f,.05f,true);
+            var search = Box(root,"Search",.59f,.012f,.37f,.05f);
             var bg = Surface(search,fieldStyle ? fieldStyle : buttonStyle.targetGraphic as Image);
             var text = Caption(search,"",.02f,0,.96f,1);
             text.resizeTextForBestFit = false;
-            text.fontSize = text.resizeTextMaxSize;
+            text.fontSize = 14;
             var input = search.gameObject.AddComponent<InputField>();
             input.targetGraphic = bg;
             input.colors = buttonStyle.colors;
             input.textComponent = text;
             input.text = filter;
             input.onValueChanged.AddListener(s => { filter = s; scrollTop = 0; dirty = true; });
-            body = Box(root,"Bindings",.01f,.09f,.98f,.90f);
+            body = Box(root,"Bindings",.04f,.075f,.92f,.91f);
         }
 
         void RefreshPage()
         {
+            if (layoutSize != body.rect.size) { layoutSize = body.rect.size; dirty = true; }
             if (dirty)
             {
                 dirty = false;
@@ -235,7 +248,7 @@ namespace NoHotas
         void CaptureView()
         {
             Caption(body,stick.name + "   /   " + (direct >= 0 ? Names[direct] : target.name),0,.02f,1,.1f);
-            Click("Cancel",.02f,.76f,.3f,.1f,Cancel);
+            Click("Cancel",.32f,.74f,.16f,.055f,Cancel);
             if (candidate < 0)
             {
                 var t = Caption(body,"",0,.23f,1,.14f,true);
@@ -248,28 +261,28 @@ namespace NoHotas
             {
                 var reading = Caption(body,"",.1f,.3f,.4f,.1f,true);
                 live.Add(() => reading.text = "Live: " + (stick.GetAxisById(candidate)*(invert ? -1 : 1)).ToString("F2"));
-                Click(invert ? "Inverted" : "Invert",.5f,.3f,.35f,.1f,() => invert = !invert);
+                Click(invert ? "Inverted" : "Invert",.52f,.322f,.16f,.055f,() => invert = !invert);
             }
             if (conflicts.Length > 0)
                 Caption(body,"Already used by: " + conflicts + ". Native bindings stay. Duplicate direct buttons move.",
                     .02f,.43f,.96f,.24f).color = new Color(1,.77f,.43f);
-            Click(conflicts.Length == 0 ? "Apply" : "Apply anyway",.55f,.76f,.43f,.1f,Apply);
+            Click(conflicts.Length == 0 ? "Apply" : "Apply anyway",.50f,.74f,.2f,.055f,Apply,120);
         }
 
         void Browse()
         {
             var sticks = Pilot.controllers.Joysticks;
             Click("Device " + (sticks.IndexOf(stick)+1) + "/" + sticks.Count + "    " + stick.name + "   >",
-                0,0,.55f,.08f,() => Select(sticks[(sticks.IndexOf(stick)+1)%sticks.Count]));
+                0,0,.48f,.055f,() => Select(sticks[(sticks.IndexOf(stick)+1)%sticks.Count]),340);
             if (map != null)
                 Click(ReInput.mapping.GetMapCategory(map.categoryId).name + " / " + map.layoutId +
-                    (map.enabled ? "   active" : "   inactive") + "   >",.55f,0,.45f,.08f,delegate {
+                    (map.enabled ? "   active" : "   inactive") + "   >",.54f,0,.4f,.055f,delegate {
                     var maps = Maps;
                     map = maps[(maps.IndexOf(map)+1)%maps.Count];
                     scrollTop = 0;
-                });
+                },270);
             Caption(body,failed ? "Direct controls unavailable. See BepInEx log." :
-                map == null ? "No controller map. Configure it in Controls." : status,0,.08f,1,.06f);
+                map == null ? "No controller map. Configure it in Controls." : status,0,.062f,1,.05f);
             var rows = new List<Action<float>>();
             for (int i=0; i<(cno == null ? 3 : Names.Length) && !failed; i++)
             {
@@ -291,37 +304,37 @@ namespace NoHotas
             int last = Math.Max(0,(rows.Count-1)/Capacity)*Capacity;
             scrollTop = Math.Min(scrollTop,last);
             for (int i=0; i<Capacity && i+scrollTop<rows.Count; i++)
-                rows[i+scrollTop](.15f+.074f*i);
-            if (scrollTop > 0) Click("< Previous",0,.91f,.27f,.08f,() => scrollTop -= Capacity);
+                rows[i+scrollTop](.135f+.065f*i);
+            if (scrollTop > 0) Click("< Previous",.23f,.93f,.17f,.055f,() => scrollTop -= Capacity);
             Caption(body,rows.Count == 0 ? "No matches" : "Page " + (1+scrollTop/Capacity) + " / " + (1+last/Capacity),
-                .27f,.91f,.46f,.08f,true);
-            if (scrollTop < last) Click("Next >",.73f,.91f,.27f,.08f,() => scrollTop += Capacity);
+                .4f,.93f,.2f,.055f,true);
+            if (scrollTop < last) Click("Next >",.6f,.93f,.17f,.055f,() => scrollTop += Capacity);
         }
 
         void DirectRow(int slot, float y)
         {
             var entry = Buttons(stick)[slot];
             int id = entry.Value;
-            Caption(body,Names[slot] + " (hold)",0,y,.31f,.071f);
-            Click(Label(id),.31f,y,.41f,.071f,() => StartCapture(null,slot));
+            Caption(body,Names[slot] + " (hold)",0,y,.32f,RowHeight);
+            Click(Label(id),.32f,y,.25f,RowHeight,() => StartCapture(null,slot),178);
             if (id < 0) return;
-            var state = Caption(body,"",.72f,y,.11f,.071f,true);
+            var state = Caption(body,"",.58f,y,.11f,RowHeight,true);
             live.Add(() => state.text = stick.GetButtonIndexById(id)>=0 && stick.GetButtonById(id) ? "ON" : "");
-            Click("Remove",.83f,y,.17f,.071f,() => { entry.Value = -1; status = Names[slot] + " removed."; });
+            Click("Remove",.87f,y,.13f,RowHeight,() => { entry.Value = -1; status = Names[slot] + " removed."; },78);
         }
 
         void GameRow(InputAction action, ActionElementMap e, float y)
         {
-            Caption(body,action.name,0,y,.28f,.071f);
-            Click(action.type == InputActionType.Axis ? "+ Axis" : "+ Button",.28f,y,.15f,.071f,() => StartCapture(action,-1));
+            Caption(body,action.name,0,y,.32f,RowHeight);
+            Click(action.type == InputActionType.Axis ? "+ Axis" : "+ Button",.32f,y,.13f,RowHeight,() => StartCapture(action,-1),80);
             if (e == null) return;
-            var value = Caption(body,"",.43f,y,.26f,.071f,true);
+            var value = Caption(body,"",.45f,y,.28f,RowHeight,true);
             bool analog = e.elementType == ControllerElementType.Axis;
             string name = e.elementIdentifierName;
             live.Add(() => value.text = name + (analog ? "  " + stick.GetAxisById(e.elementIdentifierId).ToString("F2") :
                 stick.GetButtonById(e.elementIdentifierId) ? "  ON" : ""));
-            if (analog) Click(e.invert ? "Inverted" : "Invert",.69f,y,.14f,.071f,delegate { e.invert = !e.invert; SaveMap(); });
-            Click("Remove",.83f,y,.17f,.071f,delegate { if (map.DeleteElementMap(e.id)) SaveMap(); });
+            if (analog) Click(e.invert ? "Inverted" : "Invert",.73f,y,.13f,RowHeight,delegate { e.invert = !e.invert; SaveMap(); },78);
+            Click("Remove",.87f,y,.13f,RowHeight,delegate { if (map.DeleteElementMap(e.id)) SaveMap(); },78);
         }
     }
 }
