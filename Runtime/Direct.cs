@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection.Emit;
-using CnoEvil.Core;
-using CnoEvil.Patches;
+using System.Reflection;
 using HarmonyLib;
 using Rewired;
 using UnityEngine;
@@ -17,6 +16,29 @@ namespace NoHotas
         float minimumHold;
         int lastQuery;
         bool failed;
+        static CnoSupport cno;
+
+        // Resolve only the installed plugin. Never load a content mod on a vanilla client.
+        sealed class CnoSupport
+        {
+            public readonly Func<Aircraft,bool> Running;
+            public readonly Func<CountermeasureManager,int,bool> Blocked, Decoy;
+            public readonly Func<bool> Active;
+
+            static T Bind<T>(Assembly dll, string type, string name) where T : class
+            {
+                var method = dll.GetType("CnoEvil." + type, true).GetMethod(name, BindingFlags.Public | BindingFlags.Static);
+                return (T)(object)Delegate.CreateDelegate(typeof(T), method);
+            }
+
+            public CnoSupport(Assembly dll)
+            {
+                Running = Bind<Func<Aircraft,bool>>(dll,"Core.CountermeasureProgram","Runs");
+                Blocked = Bind<Func<CountermeasureManager,int,bool>>(dll,"Patches.CountermeasureManager_NextCountermeasure_Patch","Blocked");
+                Decoy = Bind<Func<CountermeasureManager,int,bool>>(dll,"Core.DecoyDispenserSetup","IsDecoyIndex");
+                Active = Bind<Func<bool>>(dll,"Config.CnoEvilConfig","get_IsModActive");
+            }
+        }
 
         // Change just the pilot's trigger query. The game's flight and G-LOC
         // checks still run, and all other Rewired consumers remain untouched.
@@ -51,30 +73,35 @@ namespace NoHotas
 
         static int Station(CountermeasureManager manager, int type)
         {
-            var stations = ChaffDispenserSetup.Stations(manager);
-            if (stations == null) return -1;
-            for (int i = 0; i < stations.Count && i < 255; ++i)
+            if (type == 3 && (cno == null || !cno.Active())) return -1;
+            byte? saved = manager.activeIndex;
+            try
             {
-                object s = stations[i];
-                int kind = DecoyDispenserSetup.IsDecoyStation(s) ? 3 :
-                    ChaffDispenserSetup.IsChaffStation(s) ? 2 :
-                    ChaffDispenserSetup.FirstCountermeasure(s) is RadarJammer ? 1 :
-                    ChaffDispenserSetup.FirstCountermeasure(s) is FlareEjector ? 0 : -1;
-                if (kind == type && !CountermeasureManager_NextCountermeasure_Patch.Blocked(manager, i))
-                    return i;
+                // The public getter reads the local selection. Restore it even on a failed lookup.
+                for (int i = 0; i < manager.StationCount && i < 255; ++i)
+                {
+                    if (cno != null && cno.Blocked(manager,i)) continue;
+                    manager.activeIndex = (byte)i;
+                    var equipment = manager.GetActiveCountermeasure();
+                    int kind = cno != null && cno.Decoy(manager,i) ? 3 :
+                        equipment is ChaffEjector ? 2 : equipment is RadarJammer ? 1 :
+                        equipment is FlareEjector ? 0 : -1;
+                    if (kind == type) return i;
+                }
+                return -1;
             }
-            return -1;
+            finally { manager.activeIndex = saved; }
         }
 
         void Release()
         {
             var a = owner;
             owner = null;
-            if (!a || !GameManager.IsLocalAircraft(a) || CountermeasureProgram.Runs(a)) return;
+            if (!a || !GameManager.IsLocalAircraft(a) || (cno != null && cno.Running(a))) return;
             var manager = a.countermeasureManager;
             byte? current = manager.activeIndex;
             if (current == selected && previous < manager.StationCount &&
-                !CountermeasureManager_NextCountermeasure_Patch.Blocked(manager, previous))
+                (cno == null || !cno.Blocked(manager, previous)))
                 current = previous;
             if (current.HasValue && current.Value < manager.StationCount)
             {
@@ -94,7 +121,7 @@ namespace NoHotas
                 return native;
             }
             if (owner != a) owner = null;
-            if (CountermeasureProgram.Runs(a)) { owner = null; return native; }
+            if (cno != null && cno.Running(a)) { owner = null; return native; }
             int type = Held(player);
             if (type < 0 && !owner) return native;
             var manager = a.countermeasureManager;

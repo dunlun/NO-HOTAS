@@ -21,8 +21,32 @@ try {
         if ('AddTab' -notin $methods -or 'OnGUI' -in $methods -or
             'UnityEngine.IMGUIModule' -in $plugin.MainModule.AssemblyReferences.Name) { throw 'Unexpected UI build' }
         Write-Output 'Settings API matched; plugin has no IMGUI dependency.'
+        if ($plugin.MainModule.AssemblyReferences.Name -match 'CNOEVIL|^Mirage|Steamworks') { throw 'Unexpected content/network dependency' }
+        $calls = $plugin.MainModule.GetMemberReferences() | Where-Object { $_.DeclaringType.FullName -match '^(Mirage\.|Steamworks\.|NuclearOption\.Networking\.|ModLoaderDetector$)' }
+        if ($calls) { throw "Unexpected network or loader API: $calls" }
+        Write-Output 'No CNO-EVIL assembly dependency or direct network/loader detection calls.'
     } finally { $plugin.Dispose() }
 } finally { $gameAsm.Dispose() }
+$cnoPath = "$Game\BepInEx\plugins\CNO-EVIL\CNOEVIL.dll"
+if (Test-Path -LiteralPath $cnoPath) {
+    $cno = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($cnoPath)
+    try {
+        $api = @{
+            'Core.CountermeasureProgram' = 'Runs:Aircraft'
+            'Core.DecoyDispenserSetup' = 'IsDecoyIndex:CountermeasureManager,Int32'
+            'Patches.CountermeasureManager_NextCountermeasure_Patch' = 'Blocked:CountermeasureManager,Int32'
+            'Config.CnoEvilConfig' = 'get_IsModActive:'
+        }
+        foreach ($type in $api.Keys) {
+            $methodName,$argsExpected = $api[$type].Split(':')
+            $method = $cno.MainModule.GetType("CnoEvil.$type").Methods | Where-Object Name -eq $methodName
+            $signature = ($method.Parameters | ForEach-Object { $_.ParameterType.Name }) -join ','
+            if (!$method.IsPublic -or !$method.IsStatic -or $method.ReturnType.Name -ne 'Boolean' -or
+                $signature -ne $argsExpected) { throw "CNO-EVIL API mismatch: $type.$methodName" }
+        }
+        Write-Output 'Optional CNO-EVIL API matched.'
+    } finally { $cno.Dispose() }
+}
 $exe = "$PSScriptRoot\bin\Checks.exe"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\Direct.cs" "$PSScriptRoot\Tests.cs"
 if ($LASTEXITCODE) { throw 'Test compilation failed' }

@@ -17,7 +17,9 @@ namespace NoHotas
     {
         HotasPage page;
         RectTransform body;
-        Font font;
+        Text labelStyle;
+        Button buttonStyle;
+        Image fieldStyle, panelStyle;
         bool dirty;
         int scrollTop;
         const int Capacity = 10;
@@ -31,6 +33,7 @@ namespace NoHotas
                 var source = Array.Find(tabs, t => t.MenuPrefab && t.MenuPrefab.GetComponentInChildren<ControlsMenu>(true));
                 if (!source) source = Array.Find(tabs, t => t.gameObject.activeInHierarchy && t.MenuPrefab);
                 if (!source) { self.Logger.LogWarning("No Settings tabs found."); return; }
+                self.ReadStyles(source);
                 var parent = source.transform.parent;
                 if (parent.Find("NO-HOTAS")) return;
                 // SettingsMenu instantiates the chosen prefab and destroys it on tab changes.
@@ -64,6 +67,38 @@ namespace NoHotas
                 self.Logger.LogInfo("HOTAS tab added to Settings.");
             }
             catch (Exception ex) { self.Logger.LogError(ex); }
+        }
+
+        void ReadStyles(SettingsMenuButton source)
+        {
+            var controls = source.MenuPrefab;
+            panelStyle = controls.GetComponent<Image>();
+            labelStyle = Array.Find(controls.GetComponentsInChildren<Text>(true),
+                t => t.font && !t.GetComponentInParent<Selectable>() && !String.IsNullOrEmpty(t.text));
+            if (!labelStyle) labelStyle = controls.GetComponentInChildren<Text>(true);
+            buttonStyle = Array.Find(controls.GetComponentsInChildren<Button>(true),
+                b => b.targetGraphic is Image && (b.GetComponentInChildren<Text>(true) || b.GetComponentInChildren<TMP_Text>(true)));
+            if (!buttonStyle) buttonStyle = source.GetComponent<Button>();
+            var field = controls.GetComponentInChildren<TMP_Dropdown>(true);
+            fieldStyle = field ? field.targetGraphic as Image : null;
+        }
+
+        // Copy presentation only. Instantiating a complete Controls button would
+        // also copy its serialized click events and settings controller.
+        static Image Surface(RectTransform r, Image sample)
+        {
+            var image = r.gameObject.AddComponent<Image>();
+            if (sample)
+            {
+                image.sprite = sample.sprite;
+                image.type = sample.type;
+                image.color = sample.color;
+                image.material = sample.material;
+                image.pixelsPerUnitMultiplier = sample.pixelsPerUnitMultiplier;
+                image.fillCenter = sample.fillCenter;
+            }
+            else image.color = new Color(0,0,0,.5f);
+            return image;
         }
 
         internal static void Show(HotasPage p, bool enabled)
@@ -101,10 +136,16 @@ namespace NoHotas
         Text Caption(Transform parent, string value, float x, float y, float w, float h, bool center=false)
         {
             var t = Box(parent,"Label",x,y,w,h).gameObject.AddComponent<Text>();
-            t.font = font;
+            t.font = labelStyle && labelStyle.font ? labelStyle.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (labelStyle)
+            {
+                t.fontStyle = labelStyle.fontStyle;
+                t.color = labelStyle.color;
+                t.lineSpacing = labelStyle.lineSpacing;
+            }
             t.resizeTextForBestFit = true;
             t.resizeTextMinSize = 9;
-            t.resizeTextMaxSize = 21;
+            t.resizeTextMaxSize = labelStyle ? Mathf.Max(12,labelStyle.fontSize) : 20;
             t.alignment = center ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
             t.raycastTarget = false;
             t.supportRichText = false;
@@ -115,32 +156,57 @@ namespace NoHotas
         void Click(string text, float x, float y, float w, float h, Action run)
         {
             var r = Box(body,text,x,y,w,h);
-            var bg = r.gameObject.AddComponent<Image>();
-            bg.color = new Color(.22f,.39f,.46f,.95f);
+            var bg = Surface(r,buttonStyle.targetGraphic as Image);
             var b = r.gameObject.AddComponent<Button>();
             b.targetGraphic = bg;
-            var colors = b.colors;
-            colors.normalColor = new Color(.74f,.79f,.84f);
-            colors.pressedColor = new Color(.42f,.6f,.68f);
-            b.colors = colors;
-            Caption(r,text,0,0,1,1,true);
+            b.colors = buttonStyle.colors;
+            b.spriteState = buttonStyle.spriteState;
+            if (buttonStyle.transition != Selectable.Transition.Animation) b.transition = buttonStyle.transition;
+            var tmp = buttonStyle.GetComponentInChildren<TMP_Text>(true);
+            if (tmp && tmp.font)
+            {
+                var caption = Box(r,"Label",0,0,1,1).gameObject.AddComponent<TextMeshProUGUI>();
+                caption.font = tmp.font;
+                caption.fontSharedMaterial = tmp.fontSharedMaterial;
+                caption.fontStyle = tmp.fontStyle;
+                caption.color = tmp.color;
+                caption.alignment = TextAlignmentOptions.Center;
+                caption.raycastTarget = false;
+                caption.richText = false;
+                caption.enableAutoSizing = true;
+                caption.fontSizeMin = 9;
+                caption.fontSizeMax = Mathf.Max(12,tmp.fontSize);
+                caption.text = text;
+            }
+            else
+            {
+                var caption = Caption(r,text,0,0,1,1,true);
+                var sample = buttonStyle.GetComponentInChildren<Text>(true);
+                if (sample && sample.font)
+                {
+                    caption.font = sample.font;
+                    caption.fontStyle = sample.fontStyle;
+                    caption.color = sample.color;
+                    caption.resizeTextMaxSize = Mathf.Max(12,sample.fontSize);
+                }
+            }
             b.onClick.AddListener(delegate { if (!dirty && page) { run(); dirty = true; } });
         }
 
         void BuildPage(RectTransform root)
         {
             for (int i = root.childCount-1; i >= 0; --i) Destroy(root.GetChild(i).gameObject);
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Caption(root,"HOTAS",.02f,.01f,.24f,.07f).color = new Color(.47f,.91f,1);
+            if (panelStyle && !root.GetComponent<Image>()) Surface(root,panelStyle).raycastTarget = false;
+            Caption(root,"HOTAS",.02f,.01f,.24f,.07f);
             Caption(root,"Search",.28f,.01f,.16f,.07f,true);
             var search = Box(root,"Search",.44f,.01f,.54f,.07f);
-            var bg = search.gameObject.AddComponent<Image>();
-            bg.color = new Color(.06f,.12f,.15f,.96f);
+            var bg = Surface(search,fieldStyle ? fieldStyle : buttonStyle.targetGraphic as Image);
             var text = Caption(search,"",.02f,0,.96f,1);
             text.resizeTextForBestFit = false;
-            text.fontSize = 17;
+            text.fontSize = text.resizeTextMaxSize;
             var input = search.gameObject.AddComponent<InputField>();
             input.targetGraphic = bg;
+            input.colors = buttonStyle.colors;
             input.textComponent = text;
             input.text = filter;
             input.onValueChanged.AddListener(s => { filter = s; scrollTop = 0; dirty = true; });
@@ -205,7 +271,7 @@ namespace NoHotas
             Caption(body,failed ? "Direct controls unavailable. See BepInEx log." :
                 map == null ? "No controller map. Configure it in Controls." : status,0,.08f,1,.06f);
             var rows = new List<Action<float>>();
-            for (int i=0; i<Names.Length && !failed; i++)
+            for (int i=0; i<(cno == null ? 3 : Names.Length) && !failed; i++)
             {
                 int slot = i;
                 if (Match(Names[i])) rows.Add(y => DirectRow(slot,y));
@@ -236,7 +302,7 @@ namespace NoHotas
         {
             var entry = Buttons(stick)[slot];
             int id = entry.Value;
-            Caption(body,Names[slot] + "  /  Hold",0,y,.31f,.071f).color = new Color(.47f,.91f,1);
+            Caption(body,Names[slot] + " (hold)",0,y,.31f,.071f);
             Click(Label(id),.31f,y,.41f,.071f,() => StartCapture(null,slot));
             if (id < 0) return;
             var state = Caption(body,"",.72f,y,.11f,.071f,true);

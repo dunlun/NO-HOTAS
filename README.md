@@ -1,8 +1,16 @@
-# NO-HOTAS 0.2.0 — test build
+# NO-HOTAS 0.3.0 — test build
 
-Requires Nuclear Option, BepInEx 5 and CNO-EVIL with the countermeasure program API.
+Requires Nuclear Option and BepInEx 5. CNO-EVIL is optional.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
 The only plugin file is `BepInEx/plugins/NO-HOTAS/NoHotas.dll`.
+
+## Public servers
+
+Install on the client only. NO-HOTAS reads local input and calls the game's normal countermeasure controls for the local aircraft. It adds no network messages, equipment, server dependencies or changes to matchmaking. Batch mode skips initialization.
+
+For an unmodded lobby, use a client profile with just BepInEx and NO-HOTAS. Content packs such as AryxWeaponsPack can change lobby compatibility. Server policies still apply. If a server requires a completely stock client, launch without BepInEx. Saved game bindings can still work there; the HOTAS tab and direct actions require the plugin.
+
+Flares, ECM and chaff require actual equipment on the aircraft. Decoys appear in Settings only with CNO-EVIL installed and require an active CNO-EVIL session. The plugin respects CNO-EVIL station restrictions. If its API is incompatible the editor remains available and direct actions are disabled.
 
 ## Bind controls
 

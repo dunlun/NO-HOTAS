@@ -6,15 +6,16 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.0.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.2.0")]
-    [BepInDependency("com.cnoevil.nuclearoption.overhaul")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.3.0")]
+    [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         const string Id = "local.nuclearoption.hotas";
+        const string CnoId = "com.cnoevil.nuclearoption.overhaul";
         static Plugin self;
         Harmony harmony;
         readonly Dictionary<Joystick, ConfigEntry<int>[]> devices = new Dictionary<Joystick, ConfigEntry<int>[]>();
@@ -32,12 +33,17 @@ namespace NoHotas
 
         void Awake()
         {
+            if (Application.isBatchMode) { enabled = false; return; }
             self = this;
             harmony = new Harmony(Id);
             harmony.Patch(AccessTools.Method(typeof(SettingsMenu), "Start"),
                 postfix: new HarmonyMethod(typeof(Plugin), "AddTab"));
             try
             {
+                PluginInfo info;
+                if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(CnoId, out info) && info.Instance)
+                    cno = new CnoSupport(info.Instance.GetType().Assembly);
+                Logger.LogInfo(cno == null ? "Local input: stock stations." : "Local input: CNO-EVIL support available.");
                 harmony.Patch(AccessTools.Method(typeof(PilotPlayerState), "PlayerControls"),
                     transpiler: new HarmonyMethod(typeof(Plugin), "ReplaceQuery"));
             }
@@ -69,7 +75,8 @@ namespace NoHotas
         int Held(Player p)
         {
             var sticks = p.controllers.Joysticks;
-            int best = Names.Length;
+            int count = cno == null ? 3 : Names.Length;
+            int best = count;
             for (int n = 0; n < sticks.Count; n++)
             {
                 var j = sticks[n];
@@ -80,7 +87,7 @@ namespace NoHotas
                     if (id >= 0 && j.GetButtonIndexById(id) >= 0 && j.GetButtonById(id)) best = i;
                 }
             }
-            return best == Names.Length ? -1 : best;
+            return best == count ? -1 : best;
         }
 
         static Player Pilot { get { return ReInput.players.GetPlayer(0); } }

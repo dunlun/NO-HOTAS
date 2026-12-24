@@ -26,10 +26,12 @@ namespace UnityEngine
 }
 class FlareEjector {}
 class RadarJammer {}
+class ChaffEjector {}
 class CountermeasureManager
 {
     public byte? activeIndex = 0;
-    public object[] items = {new object(), "decoy", new RadarJammer(), "chaff", new FlareEjector()};
+    public object[] items = {new object(), new ChaffEjector(), new RadarJammer(), new ChaffEjector(), new FlareEjector()};
+    public object GetActiveCountermeasure() { return items[activeIndex.Value]; }
     public int StationCount { get { return items.Length; } }
     public void UpdateHUD() {}
 }
@@ -51,13 +53,11 @@ static class GameManager
 namespace CnoEvil.Core
 {
     static class CountermeasureProgram { public static bool running; public static bool Runs(Aircraft a) { return running; } }
-    static class DecoyDispenserSetup { public static bool IsDecoyStation(object s) { return s as string == "decoy"; } }
-    static class ChaffDispenserSetup
-    {
-        public static System.Collections.IList Stations(CountermeasureManager m) { return m.items; }
-        public static bool IsChaffStation(object s) { return s as string == "chaff"; }
-        public static object FirstCountermeasure(object s) { return s; }
-    }
+    static class DecoyDispenserSetup { public static bool IsDecoyIndex(CountermeasureManager m, int i) { return i == 1; } }
+}
+namespace CnoEvil.Config
+{
+    static class CnoEvilConfig { public static bool IsModActive { get; set; } }
 }
 namespace CnoEvil.Patches
 {
@@ -90,6 +90,15 @@ namespace NoHotas
         }
         static void Main()
         {
+            Check(0,true,4);
+            Check(1,true,2);
+            Check(2,true,1);
+            Check(-1,false,0);
+            Check(3,false,0);
+            Console.WriteLine("Stock aircraft simulations passed without CNO.");
+            cno = new CnoSupport(typeof(Plugin).Assembly);
+            Check(3,false,0);
+            CnoEvil.Config.CnoEvilConfig.IsModActive = true;
             Check(0,true,4);
             Check(-1,true,4,.02f);
             Check(-1,false,0);
