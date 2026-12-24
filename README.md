@@ -1,4 +1,4 @@
-# NO-HOTAS 0.3.1 — test build
+# NO-HOTAS 0.3.2 — test build
 
 Requires Nuclear Option and BepInEx 5. CNO-EVIL is optional.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
