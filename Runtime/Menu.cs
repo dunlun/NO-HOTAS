@@ -221,7 +221,7 @@ namespace NoHotas
             }
         }
 
-        void Click(string text, float x, float y, float w, float h, Action run, float maxWidth = 94, float cellWidth = 1)
+        void Click(string text, float x, float y, float w, float h, Action run, float maxWidth = 94, float cellWidth = 1, bool active = false)
         {
             // Center a compact control in each cell even on wide or high-DPI canvases.
             if (layoutSize.x > 0 && layoutSize.y > 0)
@@ -251,6 +251,7 @@ namespace NoHotas
             Frame(r,ink);
             var caption = Caption(r,text,0,0,1,1,true);
             caption.color = ink;
+            if (active) caption.fontStyle = FontStyles.Bold | FontStyles.Underline;
             caption.fontSizeMax = 18;
             caption.rectTransform.offsetMin = new Vector2(3,0);
             caption.rectTransform.offsetMax = new Vector2(-3,0);
@@ -332,34 +333,35 @@ namespace NoHotas
             Click(conflicts.Length == 0 ? "Apply" : "Apply anyway",.53f,.74f,.2f,.055f,Apply,120);
         }
 
+        // The six tabs define the column centers for the controls below them.
+        static float Column { get { return 1f / Categories.Length; } }
+
+        void Cell(int column, float y, string text, Action run)
+        {
+            Click(text,column*Column,y,Column,RowHeight,run,108,Column);
+        }
+
         void Browse()
         {
             var sticks = Pilot.controllers.Joysticks;
             Click("Device " + (sticks.IndexOf(stick)+1) + "/" + sticks.Count + "    " + stick.name + "   >",
-                .03f,.006f,.48f,.055f,() => Select(sticks[(sticks.IndexOf(stick)+1)%sticks.Count]),340,.54f);
+                0,.006f,.5f,.055f,() => Select(sticks[(sticks.IndexOf(stick)+1)%sticks.Count]),340,.5f);
             if (map != null)
                 Click(ReInput.mapping.GetMapCategory(map.categoryId).name + " / " + map.layoutId +
-                    (map.enabled ? "   active" : "   inactive") + "   >",.575f,.006f,.4f,.055f,delegate {
+                    (map.enabled ? "   active" : "   inactive") + "   >",.5f,.006f,.5f,.055f,delegate {
                     var maps = Maps;
                     map = maps[(maps.IndexOf(map)+1)%maps.Count];
                     scrollTop = 0;
-                },270,.45f);
-            float width = 1f / Categories.Length;
+                },340,.5f);
             for (int i = 0; i < Categories.Length; i++)
             {
                 int group = i;
-                if (category == i && filter.Length == 0)
-                {
-                    var active = Caption(body,Categories[i],width*i,.078f,width,.055f,true);
-                    active.fontStyle = FontStyles.Bold | FontStyles.Underline;
-                    continue;
-                }
-                Click(Categories[i],width*i,.078f,width,.055f,delegate {
+                Click(Categories[i],Column*i,.078f,Column,.055f,delegate {
                     category = group;
                     scrollTop = 0;
                     filter = "";
                     searchInput.SetTextWithoutNotify("");
-                },108,width);
+                },108,Column,category == i && filter.Length == 0);
             }
             Caption(body,failed ? "Direct controls unavailable. See BepInEx log." :
                 filter.Length > 0 ? "Searching all categories" :
@@ -388,10 +390,10 @@ namespace NoHotas
             for (int i=0; i<Capacity && i+scrollTop<rows.Count; i++)
                 rows[i+scrollTop](.2f+step*i);
             if (last == 0 && rows.Count > 0) return;
-            if (scrollTop > 0) Click("< Previous",.20f,.93f,.17f,.055f,() => scrollTop -= Capacity);
+            if (scrollTop > 0) Cell(1,.93f,"< Previous",() => scrollTop -= Capacity);
             Caption(body,rows.Count == 0 ? "No matches" : "Page " + (1+scrollTop/Capacity) + " / " + (1+last/Capacity),
-                .4f,.93f,.2f,.055f,true);
-            if (scrollTop < last) Click("Next >",.63f,.93f,.17f,.055f,() => scrollTop += Capacity);
+                2*Column,.93f,2*Column,RowHeight,true);
+            if (scrollTop < last) Cell(4,.93f,"Next >",() => scrollTop += Capacity);
         }
 
         void DirectRow(int slot, float y)
@@ -399,30 +401,31 @@ namespace NoHotas
             var entry = Buttons(stick)[slot];
             var mode = tapModes[stick][slot];
             int id = entry.Value;
-            Caption(body,Names[slot],0,y,.27f,RowHeight);
-            Click(Label(id),.295f,y,.25f,RowHeight,() => StartCapture(null,slot),178);
-            Click(mode.Value ? "Tap" : "Hold",.695f,y,.13f,RowHeight,delegate {
+            Caption(body,Names[slot],0,y,2*Column,RowHeight);
+            Cell(2,y,id < 0 ? "Unbound" : "Rebind",() => StartCapture(null,slot));
+            Cell(4,y,mode.Value ? "Tap" : "Hold",delegate {
                 mode.Value = !mode.Value;
                 status = Names[slot] + (mode.Value ? ": one short pulse per press." : ": deploy while held.");
-            },78);
+            });
             if (id < 0) return;
-            var state = Caption(body,"",.58f,y,.11f,RowHeight,true);
-            live.Add(() => state.text = stick.GetButtonIndexById(id)>=0 && stick.GetButtonById(id) ? "ON" : "");
-            Click("Remove",.855f,y,.13f,RowHeight,() => { entry.Value = -1; status = Names[slot] + " removed."; },78);
+            string name = Label(id);
+            var state = Caption(body,name,3*Column,y,Column,RowHeight,true);
+            live.Add(() => state.text = stick.GetButtonIndexById(id)>=0 && stick.GetButtonById(id) ? name+"  ON" : name);
+            Cell(5,y,"Remove",() => { entry.Value = -1; status = Names[slot] + " removed."; });
         }
 
         void GameRow(InputAction action, ActionElementMap e, float y)
         {
-            Caption(body,action.name,0,y,.27f,RowHeight);
-            Click(action.type == InputActionType.Axis ? "+ Axis" : "+ Button",.285f,y,.13f,RowHeight,() => StartCapture(action,-1),80);
+            Caption(body,action.name,0,y,2*Column,RowHeight);
+            Cell(2,y,action.type == InputActionType.Axis ? "+ Axis" : "+ Button",() => StartCapture(action,-1));
             if (e == null) return;
-            var value = Caption(body,"",.43f,y,.25f,RowHeight,true);
+            var value = Caption(body,"",3*Column,y,Column,RowHeight,true);
             bool analog = e.elementType == ControllerElementType.Axis;
             string name = e.elementIdentifierName;
             live.Add(() => value.text = name + (analog ? "  " + stick.GetAxisById(e.elementIdentifierId).ToString("F2") :
                 stick.GetButtonById(e.elementIdentifierId) ? "  ON" : ""));
-            if (analog) Click(e.invert ? "Inverted" : "Invert",.695f,y,.13f,RowHeight,delegate { e.invert = !e.invert; SaveMap(); },78);
-            Click("Remove",.855f,y,.13f,RowHeight,delegate { if (map.DeleteElementMap(e.id)) SaveMap(); },78);
+            if (analog) Cell(4,y,e.invert ? "Inverted" : "Invert",delegate { e.invert = !e.invert; SaveMap(); });
+            Cell(5,y,"Remove",delegate { if (map.DeleteElementMap(e.id)) SaveMap(); });
         }
     }
 }
