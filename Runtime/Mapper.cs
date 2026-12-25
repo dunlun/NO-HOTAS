@@ -130,7 +130,7 @@ namespace NoHotas
             if (candidate<0)
             {
                 var message = Caption(body,"",0,.21f,1,.07f);
-                live.Add(() => message.text = (editing is Keyboard ? (direct<0 ? "Press a key or shortcut" : "Press a single key") :
+                live.Add(() => message.text = (editing is Keyboard ? (direct<0 || direct>AirbrakeSlot ? "Press a key or shortcut" : "Press a single key") :
                     axis ? "Move an axis" : "Press a controller button") +
                     "   (" + Mathf.CeilToInt(deadline-Time.unscaledTime) + " s)");
                 return;
@@ -149,7 +149,7 @@ namespace NoHotas
                 ButtonCell(body,"Positive (+)",.67f,.21f,.2f,.07f,() => direction=Pole.Positive,direction==Pole.Positive);
             }
             if (conflicts.Length>0)
-                Caption(body,"Already used by: " + conflicts + (direct>=0 ? ". Duplicate direct buttons move." : ". Existing uses of this input stay assigned."),
+                Caption(body,"Already used by: " + conflicts + (direct>=0 && direct<=AirbrakeSlot ? ". Duplicate direct buttons move." : ". Apply anyway keeps existing uses."),
                     0,.31f,1,.13f).color = new Color(1,.8f,.55f);
             ButtonCell(body,conflicts.Length==0 ? "Apply" : "Apply anyway",.18f,.82f,.22f,.07f,Apply);
             if (conflicts.Length>0)
@@ -209,7 +209,14 @@ namespace NoHotas
                 for (int i=AirbrakeSlot+1; i<Names.Count; i++)
                 {
                     int slot = i;
-                    if (Match(Names[i])) rows.Add(r => DirectRow(r,slot));
+                    if (!Match(Names[i])) continue;
+                    var inputs=ModMaps(editing)[slot].inputs;
+                    if (inputs.Count==0) rows.Add(r=>ModRow(r,slot,null));
+                    foreach (var item in inputs)
+                    {
+                        var input=item;
+                        rows.Add(r=>ModRow(r,slot,input));
+                    }
                 }
             for (int i=0; i<(cno==null ? 3 : AirbrakeSlot) && !failed; i++)
             {
@@ -288,6 +295,34 @@ namespace NoHotas
             if (id<0) return;
             live.Add(() => state.text = editing.GetButtonIndexById(id)>=0 && editing.GetButtonById(id) ? name+"  ON" : name);
             ButtonCell(r,"Remove",.875f,0,.125f,1,() => { Remember(SnapshotNow()); AssignDirect(slot,-1); status=Names[slot]+" removed."; });
+        }
+
+        void ModRow(RectTransform r,int slot,ModInput input)
+        {
+            Caption(r,Names[slot],0,0,.40f,1);
+            Action add=()=>StartCapture(null,slot);
+            if (input==null)
+            {
+                ButtonCell(r,editing is Keyboard ? "+ Key" : "+ Button",.40f,0,.35f,1,add);
+                return;
+            }
+            var keyboard=editing as Keyboard;
+            string name=keyboard!=null && keyboard.GetButtonIndexById(input.id)>=0
+                ? Keyboard.GetKeyName(keyboard.GetKeyCodeById(input.id),input.flags) : Label(editing,input.id);
+            var value=ButtonCell(r,name,.40f,0,.28f,1,delegate {
+                StartCapture(null,slot);
+                replacingMod=input;
+            });
+            live.Add(()=>value.text=name+(input.Active(editing,true) ? "  ON" : ""));
+            ButtonCell(r,"+",.68f,0,.07f,1,add);
+            ButtonCell(r,"Remove",.875f,0,.125f,1,delegate {
+                var row=ModMaps(editing)[slot];
+                var before=SnapshotNow();
+                if (!row.inputs.Remove(input)) return;
+                row.Save();
+                Remember(before);
+                status=Names[slot]+" binding removed.";
+            });
         }
 
         static string BindingName(Controller device,ActionElementMap e)

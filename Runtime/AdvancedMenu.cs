@@ -62,8 +62,12 @@ namespace NoHotas
             foreach (var m in Maps)
                 foreach (var e in m.AllMaps)
                     if (e.elementIdentifierId==id) names.Add(ActionName(e.actionId));
-            for (int i=0;i<Names.Count;i++)
+            for (int i=0;i<=AirbrakeSlot;i++)
                 if (DirectId(editing,i)==id) names.Add(Names[i]);
+            var mods=ModMaps(editing);
+            for (int i=AirbrakeSlot+1;i<mods.Length;i++)
+                foreach (var input in mods[i].inputs)
+                    if (input.id==id) names.Add(Names[i]+(input.flags==ModifierKeyFlags.None ? "" : " ("+input.flags+")"));
             return names;
         }
 

@@ -24,13 +24,13 @@ namespace NoHotas
             {
                 if (!key.success || key.keyboardKey == KeyCode.None) continue;
                 // Allow a modifier by itself on release, or a chord with the next key.
-                if (direct < 0 && Keyboard.IsModifierKey(key.keyboardKey))
+                if ((direct < 0 || direct>AirbrakeSlot) && Keyboard.IsModifierKey(key.keyboardKey))
                 {
                     pendingModifier = key.elementIdentifierId;
                     continue;
                 }
                 candidate = key.elementIdentifierId;
-                if (direct < 0)
+                if (direct < 0 || direct>AirbrakeSlot)
                     foreach (var held in keyboard.PollForAllKeys())
                         if (Keyboard.IsModifierKey(held.keyboardKey))
                             modifiers |= Keyboard.KeyCodeToModifierKeyFlags(held.keyboardKey);

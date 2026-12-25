@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace UnityEngine
 {
-    enum KeyCode { None, LeftControl, K }
+    enum KeyCode { None, LeftControl, K, RightControl, LeftShift, RightShift, LeftAlt, RightAlt, LeftCommand, RightCommand }
 }
 namespace Rewired
 {
@@ -14,7 +14,12 @@ namespace Rewired
     enum ModifierKeyFlags { None, Control }
     enum ControllerElementType { Button, Axis }
     enum AxisRange { Full, Negative }
-    class Controller {}
+    class Controller
+    {
+        public int GetButtonIndexById(int id) { return id; }
+        public virtual bool GetButtonById(int id) { return id==3; }
+        public virtual bool GetButtonDownById(int id) { return false; }
+    }
     class Mouse : Controller {}
     class Joystick : Controller {}
     class Player
@@ -39,7 +44,9 @@ namespace Rewired
         public Key[] down = new Key[0], held = new Key[0];
         public Key[] PollForAllKeysDown() { return down; }
         public Key[] PollForAllKeys() { return held; }
-        public bool GetButtonById(int id) { return Array.Exists(held,k=>k.elementIdentifierId==id); }
+        public override bool GetButtonById(int id) { return Array.Exists(held,k=>k.elementIdentifierId==id); }
+        public override bool GetButtonDownById(int id) { return Array.Exists(down,k=>k.elementIdentifierId==id); }
+        public bool GetKey(KeyCode key) { return Array.Exists(held,k=>k.keyboardKey==key); }
         public static bool IsModifierKey(KeyCode code) { return code==KeyCode.LeftControl; }
         public static ModifierKeyFlags KeyCodeToModifierKeyFlags(KeyCode code) { return ModifierKeyFlags.Control; }
         public KeyCode GetKeyCodeById(int id) { return (KeyCode)(id-50); }
@@ -64,6 +71,7 @@ namespace NoHotas
     public sealed partial class Plugin
     {
         Controller editing;
+        const int AirbrakeSlot=4;
         ControllerMap map=new ControllerMap();
         ActionElementMap target=new ActionElementMap(), replacing;
         Pole direction=Pole.Negative;
@@ -95,6 +103,21 @@ namespace NoHotas
             k.held=new[]{ctrl,k.down[0]};
             a.CaptureKey(k);
             Expect(a.WriteBinding(),"Keyboard chord and negative direction");
+            var mod=new Plugin {editing=k,direct=5};
+            mod.CaptureKey(k);
+            var inputs=ModInput.Decode("",mod.candidate);
+            Expect(inputs.Count==1 && !inputs[0].Active(k,false),"Legacy plain key ignores chord");
+            inputs.Add(new ModInput(mod.candidate,mod.modifiers));
+            inputs=ModInput.Decode(ModInput.Encode(inputs),-1);
+            Expect(inputs.Count==2 && inputs[1].Active(k,false),"Mod shortcut capture and reload");
+            k.down=new Key[0];
+            Expect(!inputs[1].Active(k,false) && inputs[1].Active(k,true),"Tap versus hold");
+            inputs.RemoveAll(b=>b.Matches(mod.candidate,mod.modifiers));
+            k.held=k.down=new[]{new Key(KeyCode.K)};
+            Expect(inputs.Count==1 && inputs[0].Active(k,false),"Remove chord preserves plain key");
+            inputs.Clear();
+            Expect(ModInput.Decode(ModInput.Encode(inputs),mod.candidate).Count==0,"Removed legacy binding stays removed");
+            Expect(new ModInput(3,ModifierKeyFlags.None).Active(stick,true),"Mod joystick hold");
             a.replacing=a.target;
             Expect(a.WriteBinding(),"Keyboard replace");
             k.down=k.held=new Key[0];

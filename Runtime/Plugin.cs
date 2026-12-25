@@ -184,6 +184,7 @@ namespace NoHotas
             candidate = direct = -1;
             target = null;
             replacing = null;
+            replacingMod=null;
             modifiers = ModifierKeyFlags.None;
             pendingModifier = -1;
             conflicts = "";
@@ -250,8 +251,11 @@ namespace NoHotas
                         used.Add(ActionName(e.actionId)+(m==map ? "" : " (other map)"));
             foreach (var b in Current.buttons)
                 if (b.button==candidate || b.shift==candidate) used.Add(b.action+" (advanced)");
-            for (int i = 0; i < Names.Count; i++)
+            for (int i = 0; i <= AirbrakeSlot; i++)
                 if (i != direct && DirectId(editing,i) == candidate) used.Add(Names[i]);
+            var mods=ModMaps(editing);
+            for (int i=AirbrakeSlot+1;i<mods.Length;i++)
+                if (mods[i].inputs.Exists(b=>b!=replacingMod && b.Matches(candidate,modifiers))) used.Add(Names[i]);
             conflicts = String.Join(", ", used.ToArray());
             dirty = true;
         }
@@ -292,9 +296,10 @@ namespace NoHotas
 
         bool WriteCandidate()
         {
+            if (direct>AirbrakeSlot) return WriteMod();
             if (direct >= 0)
             {
-                for (int i = 0; i < Names.Count; i++)
+                for (int i = 0; i <= AirbrakeSlot; i++)
                     if (i != direct && DirectId(editing,i) == candidate) AssignDirect(i,-1);
                 AssignDirect(direct,candidate);
                 status = Names[direct] + " saved.";

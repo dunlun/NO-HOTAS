@@ -27,7 +27,7 @@ try {
         if (!($ops -match 'Button::get_onClick') -or !($ops -match 'UnityEvent::AddListener')) {
             throw 'Missing button click listener'
         }
-        foreach ($row in 'GameRow','DirectRow') {
+        foreach ($row in 'GameRow','DirectRow','ModRow') {
             $callbacks = ($type.Methods | Where-Object Name -eq $row).Body.Instructions |
                 Where-Object { $_.OpCode.Name -eq 'ldftn' }
             $capture = $callbacks | Where-Object { $_.Operand.Resolve().Body.Instructions.Operand.FullName -match 'Plugin::StartCapture' }
@@ -66,7 +66,7 @@ if ($LASTEXITCODE) { throw 'Advanced test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Advanced checks failed' }
 $exe = "$PSScriptRoot\bin\DeviceChecks.exe"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\DeviceInput.cs" "$PSScriptRoot\DeviceChecks.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\DeviceInput.cs" "$PSScriptRoot\Runtime\ModInput.cs" "$PSScriptRoot\DeviceChecks.cs"
 if ($LASTEXITCODE) { throw 'Device test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Device checks failed' }

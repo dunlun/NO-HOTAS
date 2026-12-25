@@ -54,7 +54,9 @@ Direct assignments live in `BepInEx/config/local.nuclearoption.hotas.cfg`. Devic
 
 ## Mods
 
-Open **Settings > HOTAS > Mods**. Choose a device, click **Unbound**, select a single key or button and choose **Apply**. Search also finds mod actions. These extra bindings do not replace the source mod's own keyboard shortcuts. Avoid sharing a button with a native action.
+Open **Settings > HOTAS > Mods**. Choose a device and click **+ Key** or **+ Button**. Press a key, keyboard shortcut or controller button, then choose **Apply**. Click a binding to change it, **+** to add another, or **Remove** to delete only that assignment. Search, live input, Undo and Redo work here too.
+
+**Apply anyway** keeps shared assignments. **Replace in this map + direct** clears matching HOTAS mod assignments, matching native assignments in the selected map and unmodified direct bindings for a plain button. Keyboard shortcuts match the exact modifiers captured. Mod bindings apply across maps on the selected device. Existing single-button assignments carry over. The source mod's own keyboard shortcuts remain active and are configured in that mod.
 
 - **NO-GPD 0.9.0**: Place, Cycle, Remove and Clear all. Clear all deletes every marker with one press. Native Select and Cancel stay in the regular controls.
 - **CNO-Extensions**: toggle displays and switch VL-49 outer stores displays.

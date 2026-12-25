@@ -83,6 +83,7 @@ namespace NoHotas
         {
             public string profiles;
             public int[] ids;
+            public List<ModInput>[] mods;
             public bool[] taps;
             public readonly List<ElementAssignment> bindings=new List<ElementAssignment>();
             public readonly List<bool> enabled=new List<bool>();
@@ -93,8 +94,11 @@ namespace NoHotas
         Snapshot SnapshotNow()
         {
             Buttons(editing);
-            var snap=new Snapshot { profiles=JsonUtility.ToJson(Book(editing)), ids=new int[Names.Count], taps=new bool[AirbrakeSlot] };
-            for (int i=0;i<Names.Count;i++) snap.ids[i]=DirectId(editing,i);
+            var snap=new Snapshot { profiles=JsonUtility.ToJson(Book(editing)), ids=new int[AirbrakeSlot+1],
+                taps=new bool[AirbrakeSlot],mods=new List<ModInput>[Names.Count] };
+            for (int i=0;i<=AirbrakeSlot;i++) snap.ids[i]=DirectId(editing,i);
+            var mods=ModMaps(editing);
+            for (int i=AirbrakeSlot+1;i<mods.Length;i++) snap.mods[i]=new List<ModInput>(mods[i].inputs);
             for (int i=0;i<AirbrakeSlot;i++) snap.taps[i]=tapModes[editing][i].Value;
             if (map!=null)
             {
@@ -131,8 +135,15 @@ namespace NoHotas
         {
             var p=ParseBook(snap.profiles,editing,false);
             if (map!=null && snap.mapKey!=map.ToJsonString()) { RestoreMap(snap); SaveMap(); }
-            for (int i=0;i<Names.Count;i++)
+            for (int i=0;i<=AirbrakeSlot;i++)
                 if (snap.ids[i]!=DirectId(editing,i)) AssignDirect(i,snap.ids[i]);
+            var mods=ModMaps(editing);
+            for (int i=AirbrakeSlot+1;i<mods.Length;i++)
+            {
+                if (ModInput.Encode(mods[i].inputs)==ModInput.Encode(snap.mods[i])) continue;
+                mods[i].inputs=new List<ModInput>(snap.mods[i]);
+                mods[i].Save();
+            }
             for (int i=0;i<AirbrakeSlot;i++) tapModes[editing][i].Value=snap.taps[i];
             books[editing]=p;
             scope=p.For(scope).aircraft;
@@ -161,8 +172,11 @@ namespace NoHotas
                     if ((keep==null || e.id!=keep.id) && e.elementIdentifierId==element && e.modifierKeyFlags==chord &&
                         !map.DeleteElementMap(e.id)) throw new InvalidOperationException("Cannot clear conflict");
                 }
+            var mods=ModMaps(editing);
+            for (int i=AirbrakeSlot+1;i<mods.Length;i++)
+                if (mods[i].inputs.RemoveAll(b=>b!=replacingMod && b.Matches(element,chord))>0) mods[i].Save();
             if (chord!=ModifierKeyFlags.None) return;
-            for (int i=0;i<Names.Count;i++) if (DirectId(editing,i)==element) AssignDirect(i,-1);
+            for (int i=0;i<=AirbrakeSlot;i++) if (DirectId(editing,i)==element) AssignDirect(i,-1);
         }
     }
 }

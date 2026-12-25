@@ -17,6 +17,54 @@ namespace NoHotas
         bool registering;
         bool[] modPressed;
         int sampledFrame = -1;
+        ModInput replacingMod;
+        sealed class ModMap
+        {
+            public ConfigEntry<string> config;
+            public List<ModInput> inputs;
+            public void Save() { config.Value=ModInput.Encode(inputs); }
+        }
+        readonly Dictionary<Controller,ModMap[]> modMaps=new Dictionary<Controller,ModMap[]>();
+
+        ModMap[] ModMaps(Controller device)
+        {
+            ModMap[] result;
+            if (modMaps.TryGetValue(device,out result)) return result;
+            var legacy=Buttons(device);
+            result=new ModMap[Names.Count];
+            string section=DeviceKey(device)+"_ModBindings";
+            bool save=Config.SaveOnConfigSet;
+            Config.SaveOnConfigSet=false;
+            try
+            {
+                for (int i=AirbrakeSlot+1;i<result.Length;i++)
+                {
+                    var entry=Config.Bind(section,Names[i],"","Button ID:modifier flags, comma separated. Empty inherits the original binding.");
+                    result[i]=new ModMap {config=entry,inputs=ModInput.Decode(entry.Value,legacy[i].Value)};
+                }
+            }
+            finally { Config.SaveOnConfigSet=save; }
+            modMaps.Add(device,result);
+            return result;
+        }
+
+        bool WriteMod()
+        {
+            var row=ModMaps(editing)[direct];
+            if (row.inputs.Exists(b=>b!=replacingMod && b.Matches(candidate,modifiers)))
+            { status="Already assigned."; return false; }
+            var input=new ModInput(candidate,modifiers);
+            if (replacingMod==null) row.inputs.Add(input);
+            else
+            {
+                int index=row.inputs.IndexOf(replacingMod);
+                if (index<0) { status="Binding changed. Try again."; return false; }
+                row.inputs[index]=input;
+            }
+            row.Save();
+            status=Names[direct]+" saved.";
+            return true;
+        }
 
         // All BepInEx plugins have completed Awake before the first Start.
         // Share only framework delegates so neither plugin requires the other.
@@ -43,6 +91,7 @@ namespace NoHotas
             registering = false;
             modPressed = new bool[Names.Count];
             devices.Clear();
+            modMaps.Clear();
             tapModes.Clear();
             Logger.LogInfo("HOTAS mod buttons: " + String.Join(", ", Names.GetRange(AirbrakeSlot+1,modKeys.Count).ToArray()));
         }
@@ -78,13 +127,11 @@ namespace NoHotas
             {
                 var stick = DeviceAt(player,i);
                 if (stick == null || (i==0 && !GameManager.flightControlsEnabled)) continue;
-                var entries = Buttons(stick);
+                var entries = ModMaps(stick);
                 for (int j=AirbrakeSlot+1; j<entries.Length; j++)
                 {
-                    int id = entries[j].Value;
-                    if (id >= 0 && stick.GetButtonIndexById(id) >= 0 &&
-                        (j == rangeSlot ? stick.GetButtonById(id) : stick.GetButtonDownById(id)))
-                        modPressed[j] = true;
+                    foreach (var input in entries[j].inputs)
+                        if (input.Active(stick,j==rangeSlot)) { modPressed[j]=true; break; }
                 }
             }
             return modPressed[slot];
