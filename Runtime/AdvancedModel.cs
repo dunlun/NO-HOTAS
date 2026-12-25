@@ -9,17 +9,23 @@ namespace NoHotas
     internal sealed class Binding
     {
         public string action;
+        public string shiftDevice="";
         public int button=-1, shift=-1;
         public Gesture gesture;
         [NonSerialized] internal ButtonState state;
 
         public bool SameInput(Binding other)
         {
-            if (button!=other.button || shift!=other.shift) return false;
+            if (button!=other.button || !SameLayer(other)) return false;
             if (gesture==other.gesture) return true;
             if (gesture==Gesture.SwitchOn && other.gesture==Gesture.SwitchOff ||
                 gesture==Gesture.SwitchOff && other.gesture==Gesture.SwitchOn) return false;
             return !Timed(gesture) || !Timed(other.gesture);
+        }
+
+        public bool SameLayer(Binding other)
+        {
+            return shift==other.shift && (shift<0 || (shiftDevice??"")== (other.shiftDevice??""));
         }
 
         static bool Timed(Gesture g) { return g==Gesture.Tap || g==Gesture.Double || g==Gesture.Long; }

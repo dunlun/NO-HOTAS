@@ -13,7 +13,8 @@ namespace NoHotas
         static readonly string[] FlightButtons = {
             "Gear up","Gear down","Engine on","Engine off","Radar on","Radar off",
             "Gear","Radar","Toggle Engine","Nav Lights","Brake","Free Look","Axis Modifier",
-            "Next Weapon","Previous Weapon","Link Guns","Turret Control","Fire","Next Countermeasure"
+            "Next Weapon","Previous Weapon","Link Guns","Turret Control","Fire","Next Countermeasure",
+            "Countermeasures","Flight Assist"
         };
         static readonly string[] FlightAxes = {"Pitch","Roll","Yaw","Throttle","Custom Axis 1"};
         readonly HashSet<string> heldActions=new HashSet<string>(), pressedActions=new HashSet<string>(),
@@ -83,6 +84,8 @@ namespace NoHotas
             if (advancedFrame==Time.frameCount) return localPilot;
             try
             {
+                var player=Pilot;
+                TrackDevices(player);
                 Aircraft a;
                 if (!GameManager.GetLocalAircraft(out a) || !a || a.disabled) a=null;
                 if (!a || a!=localPilot || Time.frameCount-advancedFrame>1) ResetPilot();
@@ -92,17 +95,6 @@ namespace NoHotas
                 heldActions.Clear(); pressedActions.Clear(); releasedActions.Clear();
                 axesNow.Clear(); sources.Clear();
                 string model=Model(a);
-                var player=Pilot;
-                if (running.Count!=0)
-                {
-                    foreach (var device in running.Keys)
-                        if (device is Joystick && !player.controllers.Joysticks.Contains((Joystick)device))
-                        {
-                            foreach (var profile in running.Values) profile.Reset();
-                            running.Clear();
-                            break;
-                        }
-                }
                 for (int i=0;i<=player.controllers.Joysticks.Count;i++)
                 {
                     var device=DeviceAt(player,i);
@@ -145,13 +137,13 @@ namespace NoHotas
             foreach (var b in profile.buttons)
             {
                 if (!Names.Contains(b.action) && Array.IndexOf(FlightButtons,b.action)<0) continue;
-                bool layer=b.shift<0 || Physical(device,b.shift);
+                bool layer=b.shift<0 || ShiftHeld(device,b);
                 bool hasDouble=false,hasLong=false;
                 foreach (var other in profile.buttons)
                 {
                     if (other.button!=b.button) continue;
-                    if (b.shift<0 && Physical(device,other.shift)) layer=false;
-                    if (other.shift!=b.shift) continue;
+                    if (b.shift<0 && ShiftHeld(device,other)) layer=false;
+                    if (!other.SameLayer(b)) continue;
                     if (other.gesture==Gesture.Double) hasDouble=true;
                     if (other.gesture==Gesture.Long) hasLong=true;
                 }

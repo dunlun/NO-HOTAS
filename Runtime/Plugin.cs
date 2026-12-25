@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.9.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.12.0.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.9.0")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.12.0")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -154,18 +154,10 @@ namespace NoHotas
                 ResetPilot();
             if (owner && (!GameManager.flightControlsEnabled || !Application.isFocused || failed ||
                 Time.frameCount - lastQuery > 1)) Release();
-            if (!open || !page) return;
             var player = Pilot;
-            int next = 0;
-            for (int i=0; i<=player.controllers.Joysticks.Count; i++)
-            {
-                var device = DeviceAt(player,i);
-                if (device == null) continue;
-                if (next == available.Count) available.Add(device);
-                else if (available[next] != device) { available[next]=device; dirty=true; }
-                next++;
-            }
-            if (available.Count>next) available.RemoveRange(next,available.Count-next);
+            if (player==null) return;
+            TrackDevices(player);
+            if (!open || !page) return;
             if (editing == null ? available.Count > 0 : !available.Contains(editing) ||
                 (map != null && !Maps.Contains(map)) || (map == null && Maps.Count > 0))
                 Select(PreferredDevice(available,editing));
@@ -179,6 +171,7 @@ namespace NoHotas
 
         void Cancel()
         {
+            captureDevice=null;
             picking=null;
             listening = false;
             candidate = direct = -1;
@@ -216,7 +209,8 @@ namespace NoHotas
 
         void Capture()
         {
-            if (editing is Keyboard) CaptureKey((Keyboard)editing);
+            var source=captureDevice??editing;
+            if (source is Keyboard) CaptureKey((Keyboard)source);
             else if (axis)
             {
                 float largest = .35f;
@@ -228,8 +222,8 @@ namespace NoHotas
                     candidate = Analog.AxisElementIdentifiers[i].id;
                 }
             }
-            else foreach (var b in editing.ButtonElementIdentifiers)
-                if (editing.GetButtonDownById(b.id)) { candidate = b.id; break; }
+            else foreach (var b in source.ButtonElementIdentifiers)
+                if (source.GetButtonDownById(b.id)) { candidate = b.id; break; }
             CheckCandidate();
         }
 
@@ -249,8 +243,7 @@ namespace NoHotas
                 foreach (var e in m.AllMaps)
                     if (e != replacing && e.elementIdentifierId == candidate && e.modifierKeyFlags==modifiers)
                         used.Add(ActionName(e.actionId)+(m==map ? "" : " (other map)"));
-            foreach (var b in Current.buttons)
-                if (b.button==candidate || b.shift==candidate) used.Add(b.action+" (advanced)");
+            AddAdvancedUses(used,candidate);
             for (int i = 0; i <= AirbrakeSlot; i++)
                 if (i != direct && DirectId(editing,i) == candidate) used.Add(Names[i]);
             var mods=ModMaps(editing);

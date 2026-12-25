@@ -69,7 +69,7 @@ namespace NoHotas
         {
             bool native = player.GetButton(action);
             if (!self || self.failed) return native;
-            try { return self.ReadTrigger(player, native); }
+            try { return self.ReadTrigger(player, native || self.AdvancedTrigger()); }
             catch (Exception ex)
             {
                 self.failed = true;
@@ -122,7 +122,7 @@ namespace NoHotas
             lastQuery = Time.frameCount;
             Aircraft a;
             if (!GameManager.GetLocalAircraft(out a) || !a || a.disabled || a.radarAlt <= .2f ||
-                !Application.isFocused || open || native || player.GetButtonDown("Next Countermeasure"))
+                !Application.isFocused || open || native || player.GetButtonDown("Next Countermeasure") || AdvancedCycle())
             {
                 Release();
                 return native;

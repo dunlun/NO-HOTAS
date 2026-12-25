@@ -13,10 +13,16 @@ namespace NoHotas
         AxisTune tune;
         Action<int> picking;
         string pickTitle;
+        Action convert;
+        bool fromTable,tools;
+        string confirmation;
 
         void LeaveAdvanced()
         {
             advanced=monitor=confirmImport=false;
+            tools=fromTable=false;
+            confirmation=null;
+            convert=null;
             draft=original=null;
             tune=null;
             scrollTop=0;
@@ -56,15 +62,16 @@ namespace NoHotas
             for (int i=0;i<baseline.Length;i++) baseline[i]=Analog.GetAxisById(Analog.AxisElementIdentifiers[i].id);
         }
 
-        List<string> Uses(int id)
+        List<string> Uses(int id) { return Uses(editing,id); }
+        List<string> Uses(Controller device,int id)
         {
             var names=new List<string>();
-            foreach (var m in Maps)
+            foreach (var m in Pilot.controllers.maps.GetMaps(device))
                 foreach (var e in m.AllMaps)
                     if (e.elementIdentifierId==id) names.Add(ActionName(e.actionId));
             for (int i=0;i<=AirbrakeSlot;i++)
-                if (DirectId(editing,i)==id) names.Add(Names[i]);
-            var mods=ModMaps(editing);
+                if (DirectId(device,i)==id) names.Add(Names[i]);
+            var mods=ModMaps(device);
             for (int i=AirbrakeSlot+1;i<mods.Length;i++)
                 foreach (var input in mods[i].inputs)
                     if (input.id==id) names.Add(Names[i]+(input.flags==ModifierKeyFlags.None ? "" : " ("+input.flags+")"));
@@ -74,8 +81,7 @@ namespace NoHotas
         void Find(int id)
         {
             var names=Uses(id);
-            foreach (var b in Current.buttons)
-                if (b.button==id || b.shift==id) names.Add(b.action+" / "+b.gesture);
+            AddAdvancedUses(names,id);
             foreach (var t in Current.axes) if (t.element==id) names.Add(t.action+" (tuned)");
             status=Label(editing,id)+": "+(names.Count==0 ? "unused" : String.Join(", ",names.ToArray()));
         }
@@ -86,12 +92,14 @@ namespace NoHotas
             var setup=Current;
             Heading(body,DeviceName(editing)+"   /   "+(scope=="" ? "Default" : scope),0,0,.78f,.06f);
             ButtonCell(body,"Back",.79f,0,.21f,.06f,delegate {
-                if (draft!=null || tune!=null || monitor) { draft=original=null; tune=null; monitor=false; }
+                if (fromTable) ReturnToTable();
+                else if (draft!=null || tune!=null || monitor || tools) { draft=original=null; tune=null; monitor=tools=false; confirmation=null; }
                 else LeaveAdvanced();
             });
             Caption(body,pilotHooks ? status : "Advanced input unavailable. Check BepInEx log.",0,.065f,1,.065f);
             if (draft!=null) { ButtonEditor(); return; }
             if (tune!=null) { AxisEditor(); return; }
+            if (tools) { ToolsView(); return; }
             ButtonCell(body,"Profile >",0,.14f,.18f,.07f,delegate {
                 scope=book.items[(book.items.IndexOf(setup)+1)%book.items.Count].aircraft;
                 scrollTop=0;
@@ -125,12 +133,13 @@ namespace NoHotas
             ButtonCell(body,monitor ? "Bindings" : "Monitor",0,.215f,.24f,.07f,()=>{monitor=!monitor; scrollTop=0;});
             ButtonCell(body,"Find button",.24f,.215f,.24f,.07f,()=>Pick("Find button",false,Find));
             if (editing is Joystick) ButtonCell(body,"Find axis",.48f,.215f,.24f,.07f,()=>Pick("Find axis",true,Find));
+            ButtonCell(body,"Setup tools",.72f,.215f,.28f,.07f,()=>{tools=true;scrollTop=0;});
             var rows=new List<Action<RectTransform>>();
             if (monitor)
             {
                 if (editing is Joystick) foreach (var axisId in Analog.AxisElementIdentifiers)
-                    MonitorRow(rows,axisId.id,true);
-                foreach (var button in editing.ButtonElementIdentifiers) MonitorRow(rows,button.id,false);
+                    MonitorRow(rows,axisId.id);
+                MonitorButtons(rows);
             }
             else
             {
@@ -155,7 +164,7 @@ namespace NoHotas
                     var b=item;
                     rows.Add(r=>{
                         Caption(r,b.action+" / "+b.gesture,0,0,.32f,1);
-                        ButtonCell(r,(b.shift<0 ? "" : Label(editing,b.shift)+" + ")+Label(editing,b.button),.32f,0,.48f,1,
+                        ButtonCell(r,ChordLabel(b),.32f,0,.48f,1,
                             ()=>{original=b; draft=JsonUtility.FromJson<Binding>(JsonUtility.ToJson(b));});
                         ButtonCell(r,"Remove",.8f,0,.2f,1,()=>Edit(()=>setup.buttons.Remove(b)));
                     });
@@ -170,7 +179,7 @@ namespace NoHotas
                         Caption(r,name,0,0,.55f,1);
                         ButtonCell(r,"+ Advanced binding",.55f,0,.45f,1,delegate {
                             draft=new Binding {action=name};
-                            status="Choose a button and optional modifier on this device.";
+                            status="Choose a button, then select the device for the optional modifier.";
                             Pick(name,false,id=>draft.button=id);
                         });
                     });
@@ -179,21 +188,39 @@ namespace NoHotas
             Table(rows);
         }
 
-        void MonitorRow(List<Action<RectTransform>> rows,int id,bool analog)
+        void MonitorRow(List<Action<RectTransform>> rows,int id)
         {
             rows.Add(r=>{
-                ButtonCell(r,Label(editing,id),0,0,.65f,1,()=>Find(id));
-                var text=Caption(r,"",.65f,0,.35f,1,true);
-                live.Add(()=>text.text=analog ? Analog.GetAxisById(id).ToString("F3") : Physical(editing,id) ? "ON" : "-");
+                ButtonCell(r,Label(editing,id),0,0,.4f,1,()=>Find(id));
+                var track=Box(r,"Axis travel",.4f,.24f,.43f,.52f);
+                Surface(track,.14f);
+                var bar=Box(track,"Value",0,0,1,1);
+                bar.offsetMin=bar.offsetMax=Vector2.zero;
+                Surface(bar,.7f);
+                var text=Caption(r,"",.83f,0,.17f,1,true);
+                live.Add(()=>{
+                    float v=Analog.GetAxisById(id);
+                    bar.anchorMax=new Vector2(Mathf.Clamp01((v+1)*.5f),1);
+                    text.text=v.ToString("F3");
+                });
             });
         }
 
         void ButtonEditor()
         {
-            Heading(body,draft.action,0,.15f,1,.07f);
+            var source=ShiftSource(editing,draft);
+            Heading(body,draft.action,0,.15f,.43f,.07f);
+            ButtonCell(body,"Modifier device: "+(source==null ? "Offline" : DeviceName(source))+" >",.43f,.15f,.57f,.07f,delegate {
+                var next=available[(available.IndexOf(source)+1)%available.Count];
+                draft.shiftDevice=next==editing ? "" : DeviceKey(next);
+                draft.shift=-1;
+            });
             ButtonCell(body,"Button: "+Label(editing,draft.button),0,.24f,.43f,.08f,()=>Pick("Button",false,id=>draft.button=id));
-            ButtonCell(body,"Modifier: "+Label(editing,draft.shift),.43f,.24f,.42f,.08f,()=>Pick("Modifier",false,id=>draft.shift=id));
-            ButtonCell(body,"Clear",.85f,.24f,.15f,.08f,()=>draft.shift=-1);
+            if (source!=null) ButtonCell(body,"Modifier: "+Label(source,draft.shift),.43f,.24f,.42f,.08f,delegate {
+                Pick("Modifier",false,id=>draft.shift=id);
+                captureDevice=source;
+            });
+            ButtonCell(body,"Clear",.85f,.24f,.15f,.08f,()=>{draft.shift=-1;draft.shiftDevice="";});
             int i=0;
             foreach (Gesture item in Enum.GetValues(typeof(Gesture)))
             {
@@ -203,9 +230,10 @@ namespace NoHotas
                 i++;
             }
             Caption(body,"SwitchOn fires on press, SwitchOff on release. Long: 0.5 s. Double: within 0.3 s.",0,.51f,1,.07f);
-            if (draft.button<0 || draft.button==draft.shift) { Caption(body,"Choose a distinct main button.",0,.6f,1,.07f); return; }
+            if (source==null || draft.button<0 || (source==editing && draft.button==draft.shift)) { Caption(body,"Choose a connected device and distinct main button.",0,.6f,1,.07f); return; }
             var uses=Uses(draft.button);
-            if (draft.shift>=0) uses.AddRange(Uses(draft.shift));
+            if (convert!=null) uses.Remove(draft.action);
+            if (draft.shift>=0) uses.AddRange(Uses(source,draft.shift));
             if (uses.Count>0) Caption(body,"Also active (shared): "+String.Join(", ",uses.ToArray()),0,.6f,1,.09f).color=Color.yellow;
             var collisions=Current.buttons.FindAll(b=>b!=original && draft.SameInput(b));
             if (collisions.Count>0) Caption(body,"Replaces: "+String.Join(", ",collisions.ConvertAll(b=>b.action).ToArray()),0,.71f,1,.08f);
@@ -213,9 +241,13 @@ namespace NoHotas
                 Edit(delegate {
                     foreach (var b in collisions) Current.buttons.Remove(b);
                     Current.buttons.Remove(original);
+                    if (draft.shift<0) draft.shiftDevice="";
                     Current.buttons.Add(draft);
+                    if (convert!=null) convert();
                 });
+                if (convert!=null && map!=null && !Names.Contains(draft.action)) SaveMap();
                 original=draft=null;
+                if (fromTable) ReturnToTable();
             });
         }
 

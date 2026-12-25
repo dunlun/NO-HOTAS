@@ -55,6 +55,11 @@ class AdvancedChecks
         var b=new Binding {action="Gear up",button=1,gesture=Gesture.SwitchOn};
         Check(!b.SameInput(new Binding {button=1,gesture=Gesture.SwitchOff}) &&
             b.SameInput(new Binding {button=1}) && !b.SameInput(new Binding {button=1,shift=3}),"conflicts");
+        var chord=new Binding {button=1,shift=1,shiftDevice="Throttle"};
+        Check(chord.SameLayer(new Binding {shift=1,shiftDevice="Throttle"}) &&
+            !chord.SameInput(new Binding {button=1,shift=1,shiftDevice="Pedals"}) &&
+            !chord.SameLayer(new Binding {shift=1}) &&
+            new Binding {shift=2,shiftDevice=null}.SameLayer(new Binding {shift=2}),"modifier device identity");
         var p=new Profiles();
         p.items.Add(new Setup {aircraft="A"});
         Check(p.For("A")==p.items[1] && p.For("B")==p.items[0],"profile fallback");

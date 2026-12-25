@@ -78,6 +78,8 @@ namespace NoHotas
         bool open = false;
         int held;
         int Held(Rewired.Player p) { return held; }
+        bool AdvancedTrigger() { return false; }
+        bool AdvancedCycle() { return false; }
         static void Check(int button, bool expected, int station, float dt = .2f, bool native = false)
         {
             UnityEngine.Time.time += dt;

@@ -1,4 +1,4 @@
-# NO-HOTAS 0.9.0 — test build
+# NO-HOTAS 0.12.0 — test build
 
 Requires Nuclear Option and BepInEx 5. CNO-EVIL is optional.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
@@ -22,11 +22,21 @@ Flares, ECM and chaff require actual equipment on the aircraft. Decoys appear in
 
 Native edits use Rewired's controller save provider. Check persistence after restarting. Removing the plugin leaves native edits in place; remove those mappings in Controls to undo them.
 
+## Shared setup
+
+Start with **Settings > HOTAS > Setup tools > Export all**. The backup at `BepInEx/config/NO-HOTAS-all.json` contains editable native bindings across all loaded keyboard and joystick maps, direct controls and tap modes, registered mod buttons, advanced bindings and axis settings. It excludes mouse controls, device calibration, game settings, plugin startup options and the original shortcuts in other mods.
+
+- **Import all** requires the same connected device identities, layouts and registered mod actions. Click twice. The plugin checks the file before applying changes, saves the previous setup as `NO-HOTAS-all.json.before` and attempts rollback if a write fails. To recover manually, copy the `.before` file over `NO-HOTAS-all.json` and import. Full imports and resets clear Undo history.
+- **Reset action** and **Reset category** restore editable game defaults in the selected map, clear corresponding direct and mod bindings on the device and reset matching advanced controls in the selected setup. **Reset all** restores every connected device's maps and shared controls, preserving existing aircraft overrides. A missing factory map cancels the reset. Confirm each reset with a second click.
+- **Shared inputs** lists active map overlaps, modifier conflicts, missing modifiers and competing axis overrides. The same button number on different controllers is independent. A warning can be intentional: for example, a tuned axis can also have a native assignment.
+- **Advanced > Monitor** shows a live grid of buttons and axis travel bars. Select a control to find its uses. Device changes cancel capture and reset latched input. Devices without a stable instance ID still depend on their slot and hardware identifier.
+
 ## Advanced controls
 
 Select a device in **Settings > HOTAS**, then open **Advanced**. Scroll below the axes and existing assignments to add a binding. These controls are optional and active in flight. **Monitor** shows live inputs. **Find button** and **Find axis** list assignments for a physical input in the selected profile and shared maps.
 
-- **Modifier:** choose a second button on the same device. Hold it before pressing the main button. The shifted action takes priority over an unmodified advanced assignment for that button. Native and direct assignments remain active, so clear any unwanted duplicates. Avoid holding multiple modifiers at once.
+- **Mode:** on a supported flight, direct or mod row, click **Mode** to move an existing plain assignment into the gesture editor. Apply removes that original assignment and creates a flight-only binding. **+ Mode** adds a separate binding, leaving existing shortcuts intact. Back cancels. Advanced bindings appear in their category and search results. Flight Assist keeps the game's original timed auto-hover controls; advanced gestures trigger its release action. Keep native controls for functions needed outside flight.
+- **Modifier:** choose the main button first. Cycle **Modifier device** to the keyboard, throttle, stick or pedals, then click **Modifier** and press a button there. Hold that modifier before the main button. The shifted binding takes priority over the unmodified advanced binding for that button. Native and direct assignments remain active. Avoid holding multiple modifiers at once.
 - **Switches:** assign **Gear up / SwitchOn** and **Gear down / SwitchOff** to the same switch. Reverse the pair if needed. Engine and radar also have separate on/off commands. Only transitions issue commands; check switch positions when entering an aircraft. Normal equipment and flight restrictions apply.
 - **Gestures:** Hold follows the button. Tap pulses on release. Long activates after 0.5 seconds and stays active until release. Double recognizes a second press within 0.3 seconds of release. Pairing Tap with Double delays the single tap. Toggle latches selected continuous controls until pressed again or input resets. Fire allows Hold and Long only. Game actions retain their usual press or release behavior.
 - **Axis tuning:** choose Pitch, Roll, Yaw, Throttle or Custom Axis 1, click the input field and move a physical axis. Adjust the graph and click **Apply override**. This replaces the game's input for that pilot axis, including keyboard contributions. Remove the override to restore native input. If several devices override the same axis, the first joystick in Rewired order wins. Relative throttle bypasses throttle tuning. Idle and full power set thresholds after curve and gain; actual afterburner behavior depends on the aircraft.

@@ -121,7 +121,8 @@ namespace NoHotas
 
         void CaptureView()
         {
-            Heading(body,"Editing:  " + editing.name,0,0,1,.06f);
+            var source=captureDevice??editing;
+            Heading(body,"Editing:  " + DeviceName(source),0,0,1,.06f);
             Heading(body,picking!=null ? pickTitle : direct>=0 ? Names[direct] : target.name,0,.12f,1,.07f);
             if (editing is Keyboard && direct>AirbrakeSlot)
                 Caption(body,"Additional key. The mod's own shortcut stays active: "+modKeys[direct-AirbrakeSlot-1],
@@ -130,7 +131,7 @@ namespace NoHotas
             if (candidate<0)
             {
                 var message = Caption(body,"",0,.21f,1,.07f);
-                live.Add(() => message.text = (editing is Keyboard ? (direct<0 || direct>AirbrakeSlot ? "Press a key or shortcut" : "Press a single key") :
+                live.Add(() => message.text = (source is Keyboard ? (direct<0 || direct>AirbrakeSlot ? "Press a key or shortcut" : "Press a single key") :
                     axis ? "Move an axis" : "Press a controller button") +
                     "   (" + Mathf.CeilToInt(deadline-Time.unscaledTime) + " s)");
                 return;
@@ -182,7 +183,7 @@ namespace NoHotas
                 ButtonCell(body,DeviceName(device),.51f+i*width,.05f,Mathf.Min(.27f,width),.063f,
                     () => Select(device),device==editing);
             }
-            ButtonCell(body,"Advanced",0,.115f,.25f,.055f,()=>{advanced=true; scrollTop=0; status="Select a profile or add a binding.";});
+            ButtonCell(body,"Advanced",0,.115f,.25f,.055f,()=>{advanced=true; scrollTop=0; status="Setup tools: full backup, conflicts and resets.";});
             Caption(body,failed ? "Direct controls unavailable. See BepInEx log." :
                 filter.Length>0 ? "Searching all categories" :
                 map==null ? "No controller map. Configure it in Controls." : status,.26f,.12f,.74f,.046f);
@@ -197,7 +198,8 @@ namespace NoHotas
                     searchInput.SetTextWithoutNotify("");
                 },category==i && filter.Length==0);
             }
-            Heading(body,"Actions",0,.244f,.39f,.055f);
+            Heading(body,"Actions",0,.244f,.23f,.055f);
+            ButtonCell(body,"Setup tools",.23f,.244f,.16f,.055f,()=>{advanced=tools=true;scrollTop=0;status="Export before changing your setup.";});
             Heading(body,DeviceName(editing)+" binding",.39f,.244f,.34f,.055f,true);
             Heading(body,"Options",.73f,.244f,.24f,.055f,true);
             var rows = new List<Action<RectTransform>>();
@@ -234,6 +236,12 @@ namespace NoHotas
                     if (e.actionId==action.id) rows.Add(r => GameRow(r,action,e));
                 }
                 if (start==rows.Count) rows.Add(r => GameRow(r,action,null));
+            }
+            foreach (var item in Current.buttons)
+            {
+                var b=item;
+                if (filter.Length==0 ? ActionGroup(b.action)!=category : !Match(b.action)) continue;
+                rows.Add(r=>GestureRow(r,b));
             }
             if (rows.Count==0) Caption(body,"No matches",0,.32f,1,.08f);
             else Table(rows);
@@ -284,8 +292,9 @@ namespace NoHotas
             var mode = tapModes[editing][slot];
             int id = DirectId(editing,slot);
             Caption(r,Names[slot],0,0,.40f,1);
+            ModeButton(r,Names[slot],id,()=>AssignDirect(slot,-1),.655f,.095f);
             string name = Label(editing,id);
-            var state = ButtonCell(r,name,.40f,0,.35f,1,() => StartCapture(null,slot));
+            var state = ButtonCell(r,name,.40f,0,.255f,1,() => StartCapture(null,slot));
             if (slot>=AirbrakeSlot) Caption(r,slot==AirbrakeSlot || slot==rangeSlot ? "Hold" : "Tap",.75f,0,.125f,1,true);
             else ButtonCell(r,mode.Value ? "Tap" : "Hold",.75f,0,.125f,1,delegate {
                 Remember(SnapshotNow());
@@ -304,6 +313,7 @@ namespace NoHotas
             if (input==null)
             {
                 ButtonCell(r,editing is Keyboard ? "+ Key" : "+ Button",.40f,0,.35f,1,add);
+                ModeButton(r,Names[slot],-1,null);
                 return;
             }
             var keyboard=editing as Keyboard;
@@ -315,6 +325,13 @@ namespace NoHotas
             });
             live.Add(()=>value.text=name+(input.Active(editing,true) ? "  ON" : ""));
             ButtonCell(r,"+",.68f,0,.07f,1,add);
+            if (input.flags==ModifierKeyFlags.None)
+                ModeButton(r,Names[slot],input.id,delegate {
+                    var row=ModMaps(editing)[slot];
+                    if (!row.inputs.Remove(input)) throw new InvalidOperationException("Binding changed");
+                    row.Save();
+                });
+            else ModeButton(r,Names[slot],-1,null);
             ButtonCell(r,"Remove",.875f,0,.125f,1,delegate {
                 var row=ModMaps(editing)[slot];
                 var before=SnapshotNow();
@@ -341,6 +358,7 @@ namespace NoHotas
             {
                 ButtonCell(r,editing is Keyboard ? "+ Key" : action.type==InputActionType.Axis ? "+ Axis" : "+ Button",.40f,0,.35f,1,
                     () => StartCapture(action,-1));
+                ModeButton(r,action.name,-1,null);
                 return;
             }
             bool analog = e.elementType==ControllerElementType.Axis;
@@ -351,6 +369,11 @@ namespace NoHotas
             ButtonCell(r,"+",.68f,0,.07f,1,() => StartCapture(action,-1));
             if (analog) ButtonCell(r,e.invert ? "Inverted" : "Invert",.75f,0,.125f,1,
                 delegate { Remember(SnapshotNow()); e.invert=!e.invert; SaveMap(); },e.invert);
+            else if (e.modifierKeyFlags==ModifierKeyFlags.None)
+                ModeButton(r,action.name,e.elementIdentifierId,delegate {
+                    if (!map.DeleteElementMap(e.id)) throw new InvalidOperationException("Binding changed");
+                });
+            else ModeButton(r,action.name,-1,null);
             ButtonCell(r,"Remove",.875f,0,.125f,1,delegate { var s=SnapshotNow(); if (map.DeleteElementMap(e.id)) { Remember(s); SaveMap(); } });
         }
     }

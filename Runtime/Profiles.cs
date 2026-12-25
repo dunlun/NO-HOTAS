@@ -53,11 +53,16 @@ namespace NoHotas
                 {
                     var b=s.buttons[i];
                     if (b==null || String.IsNullOrEmpty(b.action) || b.action.Length>160 ||
-                        !Enum.IsDefined(typeof(Gesture),b.gesture) || b.shift==b.button || b.shift< -1 || b.button<0 ||
+                        !Enum.IsDefined(typeof(Gesture),b.gesture) || b.shift< -1 || b.button<0 ||
                         !AllowedMode(b.action,b.gesture) ||
-                        (importing && (d.GetButtonIndexById(b.button)<0 || (b.shift>=0 && d.GetButtonIndexById(b.shift)<0) ||
+                        (importing && (d.GetButtonIndexById(b.button)<0 ||
                         (!Names.Contains(b.action) && Array.IndexOf(FlightButtons,b.action)<0))))
                         throw new InvalidDataException("Unsupported button or action");
+                    if (b.shift<0 || b.shiftDevice==null || b.shiftDevice==DeviceKey(d)) b.shiftDevice="";
+                    var source=ShiftSource(d,b);
+                    if (b.shiftDevice.Length>1024 || (b.shift==b.button && source==d) ||
+                        (importing && b.shift>=0 && (source==null || source.GetButtonIndexById(b.shift)<0)))
+                        throw new InvalidDataException("Invalid or disconnected modifier");
                     for (int k=0;k<i;k++) if (b.SameInput(s.buttons[k])) throw new InvalidDataException("Conflicting advanced inputs");
                 }
             }
@@ -77,8 +82,7 @@ namespace NoHotas
             return action=="Brake" || action=="Airbrake" || action=="Free Look" || action=="Axis Modifier" || action=="ECM";
         }
 
-        // Per-device history is scoped to the current map. Never put imported native
-        // maps in Rewired: only local, previously accepted assignments can be restored.
+        // Per-device undo history is scoped to the current map.
         sealed class Snapshot
         {
             public string profiles;
@@ -103,14 +107,16 @@ namespace NoHotas
             if (map!=null)
             {
                 snap.mapKey=map.ToJsonString();
-                foreach (var e in map.AllMaps)
-                {
-                    snap.bindings.Add(new ElementAssignment(editing.type,e.elementType,e.elementIdentifierId,
-                        e.axisRange,e.keyCode,e.modifierKeyFlags,e.actionId,e.axisContribution,e.invert));
-                    snap.enabled.Add(e.enabled);
-                }
+                foreach (var e in map.AllMaps) Append(snap,editing,e);
             }
             return snap;
+        }
+
+        static void Append(Snapshot snap,Controller d,ActionElementMap e)
+        {
+            snap.bindings.Add(new ElementAssignment(d.type,e.elementType,e.elementIdentifierId,
+                e.axisRange,e.keyCode,e.modifierKeyFlags,e.actionId,e.axisContribution,e.invert));
+            snap.enabled.Add(e.enabled);
         }
 
         void Remember(Snapshot snap)
@@ -120,13 +126,15 @@ namespace NoHotas
             redo.Clear();
         }
 
-        void RestoreMap(Snapshot snap)
+        void RestoreMap(Snapshot snap) { RestoreMap(map,snap); }
+
+        static void RestoreMap(ControllerMap destination,Snapshot snap)
         {
-            map.ClearElementMaps();
+            destination.ClearElementMaps();
             for (int i=0;i<snap.bindings.Count;i++)
             {
                 ActionElementMap e;
-                if (!map.CreateElementMap(snap.bindings[i],out e)) throw new InvalidOperationException("Could not restore a mapping");
+                if (!destination.CreateElementMap(snap.bindings[i],out e)) throw new InvalidOperationException("Could not restore a mapping");
                 e.enabled=snap.enabled[i];
             }
         }

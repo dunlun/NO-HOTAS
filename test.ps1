@@ -65,6 +65,11 @@ $exe = "$PSScriptRoot\bin\AdvancedChecks.exe"
 if ($LASTEXITCODE) { throw 'Advanced test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Advanced checks failed' }
+$exe = "$PSScriptRoot\bin\ConfigurationChecks.exe"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /nowarn:0649 /reference:System.Web.Extensions.dll "/out:$exe" "$PSScriptRoot\Runtime\AdvancedModel.cs" "$PSScriptRoot\Runtime\Configuration.cs" "$PSScriptRoot\ConfigurationChecks.cs"
+if ($LASTEXITCODE) { throw 'Backup test compilation failed' }
+& $exe
+if ($LASTEXITCODE) { throw 'Backup checks failed' }
 $exe = "$PSScriptRoot\bin\DeviceChecks.exe"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\DeviceInput.cs" "$PSScriptRoot\Runtime\ModInput.cs" "$PSScriptRoot\DeviceChecks.cs"
 if ($LASTEXITCODE) { throw 'Device test compilation failed' }
