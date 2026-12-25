@@ -22,7 +22,7 @@ namespace NoHotas
         }
 
         TextMeshProUGUI ButtonCell(Transform parent, string title, float x, float y, float width,
-            float height, Action run, bool selected=false)
+            float height, Action run, bool selected=false, bool importButton=false)
         {
             var cell = Box(parent,"Button",x,y,width,height);
             // Configure the full idle state before Unity's first Selectable.OnEnable.
@@ -43,7 +43,9 @@ namespace NoHotas
             b.colors = colors;
             b.onClick.AddListener(delegate {
                 if (!page || !b.isActiveAndEnabled) return;
-                run();
+                if (!importButton) confirmImport=false;
+                try { run(); }
+                catch (Exception ex) { Logger.LogError(ex); status=ex.Message; }
                 dirty = true;
             });
             var label = Caption(cell,title,0,0,1,1,true);
@@ -62,7 +64,9 @@ namespace NoHotas
                 var menu = page.GetComponentInParent<SettingsMenu>();
                 if (menu && controlsTab) menu.OpenMenu(controlsTab);
             });
-            Heading(root,"HOTAS",.17f,.02f,.23f,.06f);
+            Heading(root,"HOTAS",.17f,.02f,.11f,.06f);
+            ButtonCell(root,"Undo",.28f,.02f,.13f,.06f,()=>UndoClick(false));
+            ButtonCell(root,"Redo",.41f,.02f,.13f,.06f,()=>UndoClick(true));
             Heading(root,"Search",.55f,.02f,.10f,.06f,true);
             var search = Box(root,"Search",.65f,.02f,.33f,.06f);
             search.gameObject.SetActive(false);
@@ -105,9 +109,10 @@ namespace NoHotas
                     child.SetActive(false);
                     Destroy(child);
                 }
-                searchInput.interactable = !listening;
+                searchInput.interactable = !listening && !advanced;
                 if (editing == null) Heading(body,"Waiting for input devices...",0,0,1,.09f);
                 else if (listening) CaptureView();
+                else if (advanced) AdvancedView();
                 else Browse();
             }
             else if (list) scrollTop = Mathf.Max(0,list.content.anchoredPosition.y);
@@ -117,7 +122,7 @@ namespace NoHotas
         void CaptureView()
         {
             Heading(body,"Editing:  " + editing.name,0,0,1,.06f);
-            Heading(body,direct>=0 ? Names[direct] : target.name,0,.12f,1,.07f);
+            Heading(body,picking!=null ? pickTitle : direct>=0 ? Names[direct] : target.name,0,.12f,1,.07f);
             if (editing is Keyboard && direct>AirbrakeSlot)
                 Caption(body,"Additional key. The mod's own shortcut stays active: "+modKeys[direct-AirbrakeSlot-1],
                     0,.61f,1,.07f);
@@ -147,6 +152,8 @@ namespace NoHotas
                 Caption(body,"Already used by: " + conflicts + (direct>=0 ? ". Duplicate direct buttons move." : ". Existing uses of this input stay assigned."),
                     0,.31f,1,.13f).color = new Color(1,.8f,.55f);
             ButtonCell(body,conflicts.Length==0 ? "Apply" : "Apply anyway",.18f,.82f,.22f,.07f,Apply);
+            if (conflicts.Length>0)
+                ButtonCell(body,"Replace in this map + direct",.41f,.82f,.44f,.07f,()=>CommitBinding(true));
         }
 
         static string DeviceName(Controller device)
@@ -163,6 +170,7 @@ namespace NoHotas
                     (map.enabled ? "   active" : "   inactive") + "   >",0,.05f,.31f,.063f,delegate {
                     var maps = Maps;
                     map = maps[(maps.IndexOf(map)+1)%maps.Count];
+                    undo.Clear(); redo.Clear();
                     scrollTop = 0;
                 });
             if (available.Count>3)
@@ -174,7 +182,7 @@ namespace NoHotas
                 ButtonCell(body,DeviceName(device),.51f+i*width,.05f,Mathf.Min(.27f,width),.063f,
                     () => Select(device),device==editing);
             }
-            Heading(body,"Categories:",0,.12f,.25f,.046f);
+            ButtonCell(body,"Advanced",0,.115f,.25f,.055f,()=>{advanced=true; scrollTop=0; status="Select a profile or add a binding.";});
             Caption(body,failed ? "Direct controls unavailable. See BepInEx log." :
                 filter.Length>0 ? "Searching all categories" :
                 map==null ? "No controller map. Configure it in Controls." : status,.26f,.12f,.74f,.046f);
@@ -273,12 +281,13 @@ namespace NoHotas
             var state = ButtonCell(r,name,.40f,0,.35f,1,() => StartCapture(null,slot));
             if (slot>=AirbrakeSlot) Caption(r,slot==AirbrakeSlot || slot==rangeSlot ? "Hold" : "Tap",.75f,0,.125f,1,true);
             else ButtonCell(r,mode.Value ? "Tap" : "Hold",.75f,0,.125f,1,delegate {
+                Remember(SnapshotNow());
                 mode.Value = !mode.Value;
                 status = Names[slot] + (mode.Value ? ": one short pulse per press." : ": deploy while held.");
             });
             if (id<0) return;
             live.Add(() => state.text = editing.GetButtonIndexById(id)>=0 && editing.GetButtonById(id) ? name+"  ON" : name);
-            ButtonCell(r,"Remove",.875f,0,.125f,1,() => { AssignDirect(slot,-1); status=Names[slot]+" removed."; });
+            ButtonCell(r,"Remove",.875f,0,.125f,1,() => { Remember(SnapshotNow()); AssignDirect(slot,-1); status=Names[slot]+" removed."; });
         }
 
         static string BindingName(Controller device,ActionElementMap e)
@@ -306,8 +315,8 @@ namespace NoHotas
                 editing.GetButtonById(e.elementIdentifierId) ? "  ON" : ""));
             ButtonCell(r,"+",.68f,0,.07f,1,() => StartCapture(action,-1));
             if (analog) ButtonCell(r,e.invert ? "Inverted" : "Invert",.75f,0,.125f,1,
-                delegate { e.invert=!e.invert; SaveMap(); },e.invert);
-            ButtonCell(r,"Remove",.875f,0,.125f,1,delegate { if (map.DeleteElementMap(e.id)) SaveMap(); });
+                delegate { Remember(SnapshotNow()); e.invert=!e.invert; SaveMap(); },e.invert);
+            ButtonCell(r,"Remove",.875f,0,.125f,1,delegate { var s=SnapshotNow(); if (map.DeleteElementMap(e.id)) { Remember(s); SaveMap(); } });
         }
     }
 }

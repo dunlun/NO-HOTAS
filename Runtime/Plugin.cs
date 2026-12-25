@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.8.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.9.0.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.8.1")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.9.0")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -57,6 +57,8 @@ namespace NoHotas
                     transpiler: new HarmonyMethod(typeof(Plugin), "ReplaceQuery"));
             }
             catch (Exception ex) { failed = true; Logger.LogError(ex); }
+            try { InstallPilotInput(); }
+            catch (Exception ex) { Logger.LogError(ex); }
         }
 
         void OnDestroy()
@@ -69,14 +71,20 @@ namespace NoHotas
             self = null;
         }
 
-        ConfigEntry<int>[] Buttons(Controller j)
+        static string DeviceKey(Controller j)
         {
-            ConfigEntry<int>[] entries;
-            if (devices.TryGetValue(j, out entries)) return entries;
             string key = j.type.ToString();
             if (j is Joystick) key = j.deviceInstanceGuid.ToString("N");
             if (j is Joystick && j.deviceInstanceGuid == Guid.Empty)
                 key = "Slot_" + j.id + "_" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(j.hardwareIdentifier ?? j.name)).TrimEnd('=');
+            return key;
+        }
+
+        ConfigEntry<int>[] Buttons(Controller j)
+        {
+            ConfigEntry<int>[] entries;
+            if (devices.TryGetValue(j, out entries)) return entries;
+            string key=DeviceKey(j);
             entries = new ConfigEntry<int>[Names.Count];
             var modes = new ConfigEntry<bool>[Names.Count];
             bool save = Config.SaveOnConfigSet;
@@ -100,6 +108,8 @@ namespace NoHotas
         {
             int count = cno == null ? 3 : AirbrakeSlot;
             int best = count;
+            if (SamplePilot())
+                for (int i=0;i<best;i++) if (heldActions.Contains(Names[i])) best=i;
             for (int n = 0; n <= p.controllers.Joysticks.Count; n++)
             {
                 var j = DeviceAt(p,n);
@@ -120,6 +130,9 @@ namespace NoHotas
         IList<ControllerMap> Maps { get { return Pilot.controllers.maps.GetMaps(editing); } }
         void Select(Controller j)
         {
+            LeaveAdvanced();
+            undo.Clear(); redo.Clear();
+            scope="";
             Cancel();
             int categoryId = map == null ? -1 : map.categoryId;
             editing = j;
@@ -137,6 +150,8 @@ namespace NoHotas
         void Update()
         {
             if (!ReInput.isReady) return;
+            if (localPilot && (open || !Application.isFocused || !GameManager.flightControlsEnabled || Time.timeScale<=0))
+                ResetPilot();
             if (owner && (!GameManager.flightControlsEnabled || !Application.isFocused || failed ||
                 Time.frameCount - lastQuery > 1)) Release();
             if (!open || !page) return;
@@ -164,6 +179,7 @@ namespace NoHotas
 
         void Cancel()
         {
+            picking=null;
             listening = false;
             candidate = direct = -1;
             target = null;
@@ -219,10 +235,21 @@ namespace NoHotas
         void CheckCandidate()
         {
             if (candidate < 0) return;
+            if (picking!=null)
+            {
+                var accept=picking;
+                int id=candidate;
+                Cancel();
+                accept(id);
+                return;
+            }
             var used = new List<string>();
             foreach (var m in Maps)
                 foreach (var e in m.AllMaps)
-                    if (e != replacing && e.elementIdentifierId == candidate) used.Add(ActionName(e.actionId));
+                    if (e != replacing && e.elementIdentifierId == candidate && e.modifierKeyFlags==modifiers)
+                        used.Add(ActionName(e.actionId)+(m==map ? "" : " (other map)"));
+            foreach (var b in Current.buttons)
+                if (b.button==candidate || b.shift==candidate) used.Add(b.action+" (advanced)");
             for (int i = 0; i < Names.Count; i++)
                 if (i != direct && DirectId(editing,i) == candidate) used.Add(Names[i]);
             conflicts = String.Join(", ", used.ToArray());
@@ -243,6 +270,28 @@ namespace NoHotas
 
         void Apply()
         {
+            CommitBinding(false);
+        }
+
+        void CommitBinding(bool replace)
+        {
+            var before=SnapshotNow();
+            try
+            {
+                if (replace) RemoveConflicts(candidate,replacing,modifiers);
+                if (WriteCandidate())
+                {
+                    if (replace && direct>=0 && map!=null) SaveMap();
+                    Remember(before);
+                }
+                else if (replace) Restore(before);
+            }
+            catch { Restore(before); throw; }
+            finally { Cancel(); }
+        }
+
+        bool WriteCandidate()
+        {
             if (direct >= 0)
             {
                 for (int i = 0; i < Names.Count; i++)
@@ -253,13 +302,13 @@ namespace NoHotas
             else
             {
                 foreach (var e in map.AllMaps)
-                    if (e.actionId == target.id && e.elementIdentifierId == candidate &&
+                    if (e!=replacing && e.actionId == target.id && e.elementIdentifierId == candidate &&
                         e.axisContribution == direction && e.modifierKeyFlags == modifiers)
-                    { status = "Already assigned."; Cancel(); return; }
+                    { status = "Already assigned."; return false; }
                 if (WriteBinding()) SaveMap();
-                else status = "Rewired rejected this binding.";
+                else { status = "Rewired rejected this binding."; return false; }
             }
-            Cancel();
+            return true;
         }
 
         bool Match(string text) { return text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0; }

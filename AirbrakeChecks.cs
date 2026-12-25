@@ -35,6 +35,35 @@ class AirbrakeChecks
             var op = (System.Reflection.Emit.OpCode)f.GetValue(null);
             opcodes[op.Value] = op;
         }
+        var queries=new HashSet<string>();
+        foreach (string name in new[]{"PlayerControls","PlayerAxisControls","PlayerThrottleAxis1Controls"})
+        {
+            var method=AccessTools.Method(game.GetType("PilotPlayerState"),name);
+            var body=((Mono.Cecil.MethodDefinition)module.LookupToken(method.MetadataToken)).Body;
+            var code=new List<CodeInstruction>();
+            foreach (var i in body.Instructions)
+            {
+                var call=i.Operand as Mono.Cecil.MethodReference;
+                object arg=i.Operand as string;
+                if (call!=null && call.DeclaringType.FullName=="Rewired.Player")
+                    arg=game.ManifestModule.ResolveMethod(call.MetadataToken.ToInt32());
+                code.Add(new CodeInstruction(opcodes[i.OpCode.Value],arg));
+            }
+            if (name=="PlayerControls")
+                code=new List<CodeInstruction>((IEnumerable<CodeInstruction>)AccessTools.Method(plugin,"ReplaceQuery").Invoke(null,new object[]{code}));
+            var output=new List<CodeInstruction>((IEnumerable<CodeInstruction>)AccessTools.Method(plugin,"PilotQueries").Invoke(null,new object[]{code}));
+            for (int i=1;i<output.Count;i++)
+            {
+                var call=output[i].operand as MethodInfo;
+                if (call!=null && call.DeclaringType==plugin) queries.Add(output[i-1].operand+":"+call.Name);
+            }
+        }
+        foreach (string q in new[]{"Gear:PilotGetButtonDown","Radar:PilotGetButtonDown","Toggle Engine:PilotGetButtonDown",
+            "Brake:PilotGetButton","Fire:PilotGetButton","Next Weapon:PilotGetButtonUp","Countermeasures:Trigger",
+            "Pitch:PilotGetAxis","Roll:PilotGetAxis","Yaw:PilotGetAxis","Throttle:PilotGetAxisRaw",
+            "Throttle:PilotGetAxisRawPrev","Custom Axis 1:PilotGetAxisRaw"})
+            if (!queries.Contains(q)) throw new Exception("Missing pilot query: "+q);
+        Console.WriteLine("Pilot input hooks verified with direct countermeasures.");
         foreach (var target in new[] { "Airbrake:Update", "ThrottleGauge:UpdateThrottleDisplay",
             "NuclearOption.PhysicalHUD.PhysicalThrottleGauge:UpdateText" })
         {

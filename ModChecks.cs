@@ -54,7 +54,15 @@ class ModChecks
                 var slots = new int[int.Parse(parts[2])];
                 for (int j=0; j<slots.Length; j++) slots[j] = 5+j;
                 var output = new List<CodeInstruction>((IEnumerable<CodeInstruction>)patch.Invoke(null,new object[]{ops,method,slots}));
-                if (output.Count != (slots.Length==5 ? 7 : slots.Length*3)) throw new Exception(check);
+                if (output.Count != ops.Count+(slots.Length==5 ? 5 : slots.Length*2)) throw new Exception(check);
+                if (method.Name=="UpdateDisplays")
+                    foreach (var op in ops)
+                    {
+                        var m=(MethodInfo)op.operand;
+                        int index=output.IndexOf(op);
+                        bool hooked=index+1<output.Count && output[index+1].opcode==System.Reflection.Emit.OpCodes.Ldc_I4;
+                        if (hooked!=(m.Name=="IsDown")) throw new Exception("Unexpected extension shortcut hook");
+                    }
                 Console.WriteLine("Mod button hooks verified: "+parts[0]+"."+parts[1]);
             }
         }

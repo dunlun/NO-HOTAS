@@ -174,6 +174,9 @@ namespace NoHotas
             self.category = 0;
             self.filter = "";
             self.Cancel();
+            self.LeaveAdvanced();
+            self.undo.Clear(); self.redo.Clear();
+            self.ResetPilot();
             if (!enabled) return;
             self.Release();
             self.BuildPage((RectTransform)p.transform);

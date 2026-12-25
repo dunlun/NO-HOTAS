@@ -71,6 +71,9 @@ namespace NoHotas
                 return false;
             var player = Pilot;
             if (player == null) return false;
+            if (SamplePilot())
+                for (int j=AirbrakeSlot+1;j<Names.Count;j++)
+                    modPressed[j]=(j==rangeSlot ? heldActions : pressedActions).Contains(Names[j]);
             for (int i=0; i<=player.controllers.Joysticks.Count; i++)
             {
                 var stick = DeviceAt(player,i);
@@ -177,6 +180,7 @@ namespace NoHotas
                 if (call == null || call.ReturnType != typeof(bool)) continue;
                 bool tap = call.DeclaringType.FullName=="CnoEvil.Core.TapKey" && call.Name=="Pressed";
                 bool shortcut = original.Name=="UpdateDisplays" && call.DeclaringType==typeof(KeyboardShortcut) && call.Name=="IsDown";
+                if (original.Name=="UpdateDisplays" && !shortcut) continue;
                 if (!shortcut && !tap && !(call.DeclaringType==typeof(Input) &&
                     (call.Name=="GetKeyDown" || (pages && call.Name=="GetKey")))) continue;
                 if (pages && seen==0)
