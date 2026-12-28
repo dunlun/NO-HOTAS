@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.13.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.14.0.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.13.1")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.14.0")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -250,7 +250,7 @@ namespace NoHotas
                 if (i != direct && DirectId(editing,i) == candidate) used.Add(Names[i]);
             var mods=ModMaps(editing);
             for (int i=AirbrakeSlot+1;i<mods.Length;i++)
-                if (mods[i].inputs.Exists(b=>b!=replacingMod && b.Matches(candidate,modifiers))) used.Add(Names[i]);
+                if (mods[i].inputs.Exists(b=>b!=replacingMod && b.Matches(candidate,modifiers))) used.Add(DisplayAction(Names[i]));
             conflicts = String.Join(", ", used.ToArray());
             dirty = true;
         }
@@ -311,7 +311,8 @@ namespace NoHotas
             return true;
         }
 
-        bool Match(string text) { return text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0; }
+        bool Match(string text) { return text.IndexOf(filter, StringComparison.OrdinalIgnoreCase)>=0 ||
+            DisplayAction(text).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0; }
         int DirectId(Controller device,int slot)
         {
             if (device is Keyboard && slot==AirbrakeSlot && brakeKey!=null)

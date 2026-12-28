@@ -74,7 +74,7 @@ namespace NoHotas
             var mods=ModMaps(device);
             for (int i=AirbrakeSlot+1;i<mods.Length;i++)
                 foreach (var input in mods[i].inputs)
-                    if (input.id==id) names.Add(Names[i]+(input.flags==ModifierKeyFlags.None ? "" : " ("+input.flags+")"));
+                    if (input.id==id) names.Add(DisplayAction(Names[i])+(input.flags==ModifierKeyFlags.None ? "" : " ("+input.flags+")"));
             return names;
         }
 
@@ -178,7 +178,7 @@ namespace NoHotas
                 {
                     var b=item;
                     rows.Add(r=>{
-                        Caption(r,b.action+" / "+b.gesture,0,0,.32f,1);
+                        Caption(r,DisplayAction(b.action)+" / "+b.gesture,0,0,.32f,1);
                         ButtonCell(r,ChordLabel(b),.32f,0,.48f,1,
                             ()=>{original=b; draft=JsonUtility.FromJson<Binding>(JsonUtility.ToJson(b));});
                         ButtonCell(r,"Remove",.8f,0,.2f,1,()=>Edit(()=>setup.buttons.Remove(b)));
@@ -191,7 +191,7 @@ namespace NoHotas
                 {
                     string name=item;
                     rows.Add(r=>{
-                        Caption(r,name,0,0,.55f,1);
+                        Caption(r,DisplayAction(name),0,0,.55f,1);
                         ButtonCell(r,"+ Advanced binding",.55f,0,.45f,1,delegate {
                             draft=new Binding {action=name};
                             status="Choose a button, then select the device for the optional modifier.";
@@ -224,7 +224,7 @@ namespace NoHotas
         void ButtonEditor()
         {
             var source=ShiftSource(editing,draft);
-            Heading(body,draft.action,0,.15f,.43f,.07f);
+            Heading(body,DisplayAction(draft.action),0,.15f,.43f,.07f);
             ButtonCell(body,"Modifier device: "+(source==null ? "Offline" : DeviceName(source))+" >",.43f,.15f,.57f,.07f,delegate {
                 var next=available[(available.IndexOf(source)+1)%available.Count];
                 draft.shiftDevice=next==editing ? "" : DeviceKey(next);
@@ -247,11 +247,11 @@ namespace NoHotas
             Caption(body,"SwitchOn fires on press, SwitchOff on release. Long: 0.5 s. Double: within 0.3 s.",0,.51f,1,.07f);
             if (source==null || draft.button<0 || (source==editing && draft.button==draft.shift)) { Caption(body,"Choose a connected device and distinct main button.",0,.6f,1,.07f); return; }
             var uses=Uses(draft.button);
-            if (convert!=null) uses.Remove(draft.action);
+            if (convert!=null) uses.Remove(DisplayAction(draft.action));
             if (draft.shift>=0) uses.AddRange(Uses(source,draft.shift));
             if (uses.Count>0) Caption(body,"Also active (shared): "+String.Join(", ",uses.ToArray()),0,.6f,1,.09f).color=Color.yellow;
             var collisions=Current.buttons.FindAll(b=>b!=original && draft.SameInput(b));
-            if (collisions.Count>0) Caption(body,"Replaces: "+String.Join(", ",collisions.ConvertAll(b=>b.action).ToArray()),0,.71f,1,.08f);
+            if (collisions.Count>0) Caption(body,"Replaces: "+String.Join(", ",collisions.ConvertAll(b=>DisplayAction(b.action)).ToArray()),0,.71f,1,.08f);
             ButtonCell(body,collisions.Count==0 ? "Apply" : "Replace advanced",0,.82f,.35f,.08f,delegate {
                 Edit(delegate {
                     foreach (var b in collisions) Current.buttons.Remove(b);

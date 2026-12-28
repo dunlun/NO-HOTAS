@@ -42,7 +42,7 @@ namespace NoHotas
 
         void GestureRow(RectTransform r,Binding b)
         {
-            Caption(r,b.action,0,0,.4f,1);
+            Caption(r,DisplayAction(b.action),0,0,.4f,1);
             Action edit=delegate {
                 advanced=fromTable=true;
                 original=b;
@@ -109,8 +109,8 @@ namespace NoHotas
             {
                 string action=item;
                 rows.Add(r=>{
-                    Caption(r,action,0,0,.68f,1);
-                    ButtonCell(r,"Reset action",.68f,0,.32f,1,()=>Confirm("Reset "+action,()=>ResetSelected(action)));
+                    Caption(r,DisplayAction(action),0,0,.68f,1);
+                    ButtonCell(r,"Reset action",.68f,0,.32f,1,()=>Confirm("Reset "+DisplayAction(action),()=>ResetSelected(action)));
                 });
             }
             Table(rows);
@@ -138,19 +138,19 @@ namespace NoHotas
                 }
                 var mods=ModMaps(d);
                 for (int i=AirbrakeSlot+1;i<mods.Length;i++)
-                    foreach (var input in mods[i].inputs) add(input.id+":"+input.flags,Names[i]);
+                    foreach (var input in mods[i].inputs) add(input.id+":"+input.flags,DisplayAction(Names[i]));
                 var profile=Book(d).For(scope);
                 var layers=new HashSet<int>();
                 foreach (var b in profile.buttons)
                 {
                     var source=ShiftSource(d,b);
-                    if (source==null) WarningRow(rows,DeviceName(d)+": "+b.action+" modifier disconnected");
+                    if (source==null) WarningRow(rows,DeviceName(d)+": "+DisplayAction(b.action)+" modifier disconnected");
                     else if (b.shift>=0)
                     {
                         var shared=Uses(source,b.shift);
-                        if (shared.Count>0) WarningRow(rows,DeviceName(source)+" modifier for "+b.action+" also runs "+String.Join(", ",shared.ToArray()));
+                        if (shared.Count>0) WarningRow(rows,DeviceName(source)+" modifier for "+DisplayAction(b.action)+" also runs "+String.Join(", ",shared.ToArray()));
                     }
-                    if (layers.Add(b.button)) add(b.button+":"+ModifierKeyFlags.None,"advanced: "+b.action);
+                    if (layers.Add(b.button)) add(b.button+":"+ModifierKeyFlags.None,"advanced: "+DisplayAction(b.action));
                 }
                 foreach (var t in profile.axes)
                 {

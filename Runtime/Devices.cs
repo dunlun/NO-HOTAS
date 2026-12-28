@@ -76,7 +76,7 @@ namespace NoHotas
             foreach (var device in available)
                 foreach (var b in Book(device).For(scope).buttons)
                     if ((device==editing && b.button==id) || (b.shift==id && ShiftSource(device,b)==editing))
-                        names.Add(b.action+" / "+b.gesture+(device==editing ? "" : " on "+DeviceName(device)));
+                        names.Add(DisplayAction(b.action)+" / "+b.gesture+(device==editing ? "" : " on "+DeviceName(device)));
         }
     }
 }

@@ -123,7 +123,7 @@ namespace NoHotas
         {
             var source=captureDevice??editing;
             Heading(body,"Editing:  " + DeviceName(source),0,0,1,.06f);
-            Heading(body,picking!=null ? pickTitle : direct>=0 ? Names[direct] : target.name,0,.12f,1,.07f);
+            Heading(body,DisplayAction(picking!=null ? pickTitle : direct>=0 ? Names[direct] : target.name),0,.12f,1,.07f);
             if (direct>=0 && direct==brakeHudSlot)
                 Caption(body,"Show or hide the airbrake gauge in flight. Deployment stays unchanged.",0,.61f,1,.07f);
             else if (editing is Keyboard && direct>AirbrakeSlot)
@@ -315,7 +315,7 @@ namespace NoHotas
 
         void ModRow(RectTransform r,int slot,ModInput input)
         {
-            Caption(r,Names[slot],0,0,.40f,1);
+            Caption(r,DisplayAction(Names[slot]),0,0,.40f,1);
             Action add=()=>StartCapture(null,slot);
             if (input==null)
             {
@@ -345,7 +345,7 @@ namespace NoHotas
                 if (!row.inputs.Remove(input)) return;
                 row.Save();
                 Remember(before);
-                status=Names[slot]+" binding removed.";
+                status=DisplayAction(Names[slot])+" binding removed.";
             });
         }
 

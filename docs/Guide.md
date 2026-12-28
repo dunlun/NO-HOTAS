@@ -26,7 +26,7 @@ Native edits use Rewired's controller save provider. Check persistence after res
 
 Start with **Settings > HOTAS > Setup tools > Export all**. The backup at `BepInEx/config/NO-HOTAS-all.json` contains editable native bindings across all loaded keyboard and joystick maps, direct controls and tap modes, registered mod buttons, advanced bindings and axis settings. It excludes mouse controls, device calibration, game settings, plugin startup options and the original shortcuts in other mods.
 
-- **Import all** requires the same connected device identities, layouts and registered mod actions. Click twice. The plugin checks the file before applying changes, saves the previous setup as `NO-HOTAS-all.json.before` and attempts rollback if a write fails. To recover manually, copy the `.before` file over `NO-HOTAS-all.json` and import. Full imports and resets clear Undo history.
+- **Import all** requires the same connected device identities, layouts and the actions referenced in the backup. New auto-discovered and V2 actions absent from older backups keep their assignments. Click twice. The plugin checks the file before applying changes, saves the previous setup as `NO-HOTAS-all.json.before` and attempts rollback if a write fails. To recover manually, copy the `.before` file over `NO-HOTAS-all.json` and import. Full imports and resets clear Undo history.
 - **Reset action** and **Reset category** restore editable game defaults in the selected map, clear corresponding direct and mod bindings on the device and reset matching advanced controls in the selected setup. **Reset all** restores every connected device's maps and shared controls, preserving existing aircraft overrides. A missing factory map cancels the reset. Confirm each reset with a second click.
 - **Shared inputs** lists active map overlaps, modifier conflicts, missing modifiers and competing axis overrides. The same button number on different controllers is independent. A warning can be intentional: for example, a tuned axis can also have a native assignment.
 - **Advanced > Monitor** shows a live grid of buttons and axis travel bars. Select a control to find its uses. Device changes cancel capture and reset latched input. Devices without a stable instance ID still depend on their slot and hardware identifier.
@@ -78,7 +78,37 @@ Open **Settings > HOTAS > Mods**. Choose a device and click **+ Key** or **+ But
 - **CNO-Extensions**: toggle displays and switch VL-49 outer stores displays.
 - **CNO-EVIL 1.1.9**: minimap zoom, CM programs, cockpit page, thermal window and zoom, HMD pages and four MFD page buttons. Hold MFD range while pressing a page button. Actions disabled with `None` in CNO-EVIL stay hidden. Restart after changing CNO keyboard configuration.
 
-Other BepInEx plugins can expose `public void RegisterNoHotas(Func<string,string,Func<bool>> bind)`. NO-HOTAS calls it once at startup. Save the delegate returned by `bind("MyMod Action", "F8")` and poll it alongside the keyboard shortcut in Update or LateUpdate. Use a unique, stable action name and keep the keyboard fallback when NO-HOTAS is absent.
+### Automatic discovery
+
+Restart the game after installing a mod. Search **Mods** for the plugin name or setting, e.g. **NO-VFX / Keys / Editor** or **NO-Audio / Mix / Toggle**. Extra assignments start unbound. The original shortcut and the mod's own activation conditions remain in effect. NO-HOTAS reads extra buttons during unpaused gameplay. It leaves the other plugin's configuration and global Unity input alone.
+
+At startup NO-HOTAS recognizes direct `Input.GetKeyDown(entry.Value)` and `Input.GetKey(entry.Value)` calls on `ConfigEntry<KeyCode>` fields, plus `entry.Value.IsDown()` and `entry.Value.IsPressed()` on `ConfigEntry<KeyboardShortcut>` fields. It checks methods on the BepInEx plugin class and only connects matching input calls. Disabled, mouse and joystick key codes are skipped. Existing integrations and plugins with an explicit registration method take priority. Set `[Mods] DiscoverShortcuts = false` in `local.nuclearoption.hotas.cfg` and restart to disable automatic detection.
+
+### Register actions from another mod
+
+For custom input systems, cached keys, helper classes or hard-coded shortcuts, add this public instance method to your BepInEx plugin. It uses standard delegates and has no compile-time dependency on NO-HOTAS.
+
+```csharp
+private System.Func<bool> nextPage, zoom;
+
+public void RegisterNoHotasV2(
+    System.Func<string,string,string,bool,System.Func<bool>> bind)
+{
+    // Stable ID, menu label, existing shortcut hint, continuous hold.
+    nextPage = bind("next-page", "Next page", "F8", false);
+    zoom = bind("zoom", "Zoom", "F9", true);
+}
+
+void Update()
+{
+    if (UnityEngine.Input.GetKeyDown(UnityEngine.KeyCode.F8) ||
+        (nextPage != null && nextPage())) NextPage();
+    SetZoom(UnityEngine.Input.GetKey(UnityEngine.KeyCode.F9) ||
+        (zoom != null && zoom()));
+}
+```
+
+NO-HOTAS calls registration once during `Start`. Register synchronously, then poll the returned functions alongside your usual input. `false` requests a press; `true` requests a held state. The plugin GUID and stable action ID identify the saved binding, so two mods can use the same label. Keep IDs short and unique within your plugin. The original `public void RegisterNoHotas(Func<string,string,Func<bool>> bind)` API remains supported for press-only actions with globally unique names. If both methods exist, V2 wins.
 
 ## Verification
 

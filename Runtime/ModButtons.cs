@@ -15,7 +15,7 @@ namespace NoHotas
         readonly List<string> modKeys = new List<string>();
         int rangeSlot = -1;
         bool registering;
-        bool[] modPressed;
+        bool[] modPressed,modHeld;
         int sampledFrame = -1;
         ModInput replacingMod;
         sealed class ModMap
@@ -62,7 +62,7 @@ namespace NoHotas
                 row.inputs[index]=input;
             }
             row.Save();
-            status=Names[direct]+" saved.";
+            status=DisplayAction(Names[direct])+" saved.";
             return true;
         }
 
@@ -78,27 +78,44 @@ namespace NoHotas
                 RegisterButton("Airbrake HUD",null);
             }
             var register = new Func<string,string,Func<bool>>(RegisterButton);
+            bool discover=Config.Bind("Mods","DiscoverShortcuts",true,
+                "Detect direct BepInEx keyboard checks in other plugins at startup. Restart to change.").Value;
             foreach (var info in BepInEx.Bootstrap.Chainloader.PluginInfos.Values)
             {
-                if (!info.Instance) continue;
+                if (!info.Instance || info.Instance==this) continue;
                 try
                 {
                     var type = info.Instance.GetType();
+                    var add=new Func<string,string,string,bool,Func<bool>>((key,title,shortcut,held)=>
+                        RegisterAction(info,key,title,shortcut,held));
+                    var modern=type.GetMethod("RegisterNoHotasV2",BindingFlags.Public|BindingFlags.Instance,
+                        null,new[]{add.GetType()},null);
                     var bind = type.GetMethod("RegisterNoHotas", BindingFlags.Public | BindingFlags.Instance,
                         null, new[] { register.GetType() }, null);
-                    if (bind != null) bind.Invoke(info.Instance, new object[] { register });
+                    if (modern!=null) modern.Invoke(info.Instance,new object[]{add});
+                    else if (bind != null) bind.Invoke(info.Instance, new object[] { register });
                     else if (info.Metadata.GUID == "local.nuclearoption.cnoextensions")
                         ExtensionButtons(info.Instance);
-                    if (info.Metadata.GUID == CnoId) InstallCnoButtons(type.Assembly);
+                    else if (info.Metadata.GUID == CnoId) InstallCnoButtons(type.Assembly);
+                    else if (discover) pendingDiscovery.Add(info);
                 }
                 catch (Exception e) { Logger.LogWarning(info.Metadata.GUID + " controls: " + e); }
             }
             registering = false;
+            RefreshModSlots();
+            Logger.LogInfo("HOTAS mod buttons: " + String.Join(", ", Names.GetRange(AirbrakeSlot+1,modKeys.Count).ToArray()));
+        }
+
+        void RefreshModSlots()
+        {
             modPressed = new bool[Names.Count];
+            modHeld = new bool[Names.Count];
+            sampledFrame=-1;
             devices.Clear();
             modMaps.Clear();
             tapModes.Clear();
-            Logger.LogInfo("HOTAS mod buttons: " + String.Join(", ", Names.GetRange(AirbrakeSlot+1,modKeys.Count).ToArray()));
+            undo.Clear(); redo.Clear();
+            dirty=true;
         }
 
         Func<bool> RegisterButton(string name, string keyboard)
@@ -114,12 +131,18 @@ namespace NoHotas
 
         bool ReadMod(int slot)
         {
+            return ReadModState(slot,slot==rangeSlot || holdSlots.Contains(slot));
+        }
+
+        bool ReadModState(int slot,bool held)
+        {
             if (open || listening || modPressed == null || slot <= AirbrakeSlot || slot >= modPressed.Length)
                 return false;
             int frame = Time.frameCount;
-            if (frame == sampledFrame) return modPressed[slot];
+            if (frame == sampledFrame) return held ? modHeld[slot] : modPressed[slot];
             sampledFrame = frame;
             Array.Clear(modPressed,0,modPressed.Length);
+            Array.Clear(modHeld,0,modHeld.Length);
             if (!Application.isFocused || !ReInput.isReady || Time.timeScale <= 0 ||
                 (GameManager.gameState != GameState.SinglePlayer && GameManager.gameState != GameState.Multiplayer))
                 return false;
@@ -127,7 +150,10 @@ namespace NoHotas
             if (player == null) return false;
             if (SamplePilot())
                 for (int j=AirbrakeSlot+1;j<Names.Count;j++)
-                    modPressed[j]=(j==rangeSlot ? heldActions : pressedActions).Contains(Names[j]);
+                {
+                    modPressed[j]=pressedActions.Contains(Names[j]);
+                    modHeld[j]=heldActions.Contains(Names[j]);
+                }
             for (int i=0; i<=player.controllers.Joysticks.Count; i++)
             {
                 var stick = DeviceAt(player,i);
@@ -136,10 +162,14 @@ namespace NoHotas
                 for (int j=AirbrakeSlot+1; j<entries.Length; j++)
                 {
                     foreach (var input in entries[j].inputs)
-                        if (input.Active(stick,j==rangeSlot)) { modPressed[j]=true; break; }
+                    {
+                        if (!modPressed[j] && input.Active(stick,false)) modPressed[j]=true;
+                        if (!modHeld[j] && input.Active(stick,true)) modHeld[j]=true;
+                        if (modPressed[j] && modHeld[j]) break;
+                    }
                 }
             }
-            return modPressed[slot];
+            return held ? modHeld[slot] : modPressed[slot];
         }
 
         // Adapt only the installed CNO input checks. Never synthesize keystrokes

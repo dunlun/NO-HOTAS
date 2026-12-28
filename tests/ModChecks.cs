@@ -25,6 +25,77 @@ class ModChecks
     static void Run(string root, string dll)
     {
         var type = Assembly.Load(File.ReadAllBytes(dll)).GetType("NoHotas.Plugin",true);
+        var id=AccessTools.Method(type,"ModId");
+        var aId=id.Invoke(null,new object[]{"sample.one","Keys","Toggle"});
+        var bId=id.Invoke(null,new object[]{"sample.two","Keys","Toggle"});
+        if (aId.Equals(bId) || !aId.Equals(id.Invoke(null,new object[]{"sample.one","Keys","Toggle"})))
+            throw new Exception("Mod IDs must be stable and distinct");
+        foreach (var name in new[]{"NO-Audio","NO-VFX"})
+        {
+            string path=Path.Combine(root,@"BepInEx\plugins",name,name+".dll");
+            if (!File.Exists(path)) continue;
+            var asm=Assembly.Load(File.ReadAllBytes(path));
+            int matches=0;
+            using (var source=Mono.Cecil.AssemblyDefinition.ReadAssembly(path))
+            foreach (var definition in source.MainModule.Types)
+            {
+                if (definition.BaseType==null || definition.BaseType.FullName!="BepInEx.BaseUnityPlugin") continue;
+                var plugin=asm.GetType(definition.FullName,true);
+                foreach (var method in plugin.GetMethods(BindingFlags.DeclaredOnly|BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic))
+                {
+                    if (method.Name!="Update" && method.Name!="LateUpdate") continue;
+                    // The desktop CLR cannot load Unity's default interface methods.
+                    // Read IL with Cecil and resolve only the relevant tokens.
+                    var body=((Mono.Cecil.MethodDefinition)source.MainModule.LookupToken(method.MetadataToken)).Body;
+                    var code=new List<CodeInstruction>();
+                    foreach (var instruction in body.Instructions)
+                    {
+                        object operand=null;
+                        var fieldRef=instruction.Operand as Mono.Cecil.FieldReference;
+                        var methodRef=instruction.Operand as Mono.Cecil.MethodReference;
+                        var local=instruction.Operand as Mono.Cecil.Cil.VariableDefinition;
+                        if (fieldRef!=null && fieldRef.FieldType.FullName.StartsWith("BepInEx.Configuration.ConfigEntry`1"))
+                            operand=asm.ManifestModule.ResolveField(fieldRef.MetadataToken.ToInt32());
+                        if (methodRef!=null && (methodRef.DeclaringType.FullName=="UnityEngine.Input" ||
+                            methodRef.DeclaringType.FullName=="BepInEx.Configuration.KeyboardShortcut" ||
+                            (methodRef.Name=="get_Value" && methodRef.DeclaringType.FullName.StartsWith("BepInEx.Configuration.ConfigEntry`1"))))
+                            operand=asm.ManifestModule.ResolveMethod(methodRef.MetadataToken.ToInt32());
+                        if (local!=null) operand=local.Index;
+                        var op=typeof(System.Reflection.Emit.OpCodes).GetField(instruction.OpCode.Code.ToString());
+                        code.Add(new CodeInstruction(op==null ? System.Reflection.Emit.OpCodes.Nop :
+                            (System.Reflection.Emit.OpCode)op.GetValue(null),operand));
+                    }
+                    var fields=new Dictionary<FieldInfo,int>();
+                    int count=0;
+                    for(int i=0;i<code.Count;i++)
+                    {
+                        var field=(FieldInfo)AccessTools.Method(type,"ShortcutField").Invoke(null,new object[]{code,i,false});
+                        if (field==null) continue;
+                        if (!fields.ContainsKey(field)) fields.Add(field,fields.Count+5);
+                        count++;
+                        Console.WriteLine("Discovered "+name+" / "+field.Name);
+                    }
+                    var result=new List<CodeInstruction>((IEnumerable<CodeInstruction>)AccessTools.Method(type,"InjectShortcuts")
+                        .Invoke(null,new object[]{code,fields}));
+                    if (result.Count!=code.Count+2*count) throw new Exception("Unexpected mod callback count");
+                    if (fields.Count>0)
+                    {
+                        var raw=new List<byte>();
+                        foreach (var field in fields.Keys)
+                        {
+                            raw.Add((byte)System.Reflection.Emit.OpCodes.Ldfld.Value);
+                            raw.AddRange(BitConverter.GetBytes(field.MetadataToken));
+                        }
+                        var scan=AccessTools.Method(type,"ReadsShortcut");
+                        if (!(bool)scan.Invoke(null,new object[]{raw.ToArray(),fields.Keys}) ||
+                            (bool)scan.Invoke(null,new object[]{new byte[12],fields.Keys}))
+                            throw new Exception("Invalid field prefilter");
+                    }
+                    matches+=fields.Count;
+                }
+            }
+            if (matches<(name=="NO-Audio" ? 1 : 2)) throw new Exception("Missing shortcuts: "+name);
+        }
         var patch = AccessTools.Method(type,"RewriteButtons");
         foreach (var path in new[] { @"CNO-EVIL\CNOEVIL.dll", @"CNO-Extensions\CnoExtensions.dll" })
         {
