@@ -61,32 +61,32 @@ if (Test-Path -LiteralPath $cnoPath) {
     } finally { $cno.Dispose() }
 }
 $exe = "$PSScriptRoot\bin\AdvancedChecks.exe"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\AdvancedModel.cs" "$PSScriptRoot\AdvancedChecks.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\AdvancedModel.cs" "$PSScriptRoot\tests\AdvancedChecks.cs"
 if ($LASTEXITCODE) { throw 'Advanced test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Advanced checks failed' }
 $exe = "$PSScriptRoot\bin\ConfigurationChecks.exe"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /nowarn:0649 /reference:System.Web.Extensions.dll "/out:$exe" "$PSScriptRoot\Runtime\AdvancedModel.cs" "$PSScriptRoot\Runtime\Configuration.cs" "$PSScriptRoot\ConfigurationChecks.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /nowarn:0649 /reference:System.Web.Extensions.dll "/out:$exe" "$PSScriptRoot\Runtime\AdvancedModel.cs" "$PSScriptRoot\Runtime\Configuration.cs" "$PSScriptRoot\tests\ConfigurationChecks.cs"
 if ($LASTEXITCODE) { throw 'Backup test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Backup checks failed' }
 $exe = "$PSScriptRoot\bin\DeviceChecks.exe"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\DeviceInput.cs" "$PSScriptRoot\Runtime\ModInput.cs" "$PSScriptRoot\DeviceChecks.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\DeviceInput.cs" "$PSScriptRoot\Runtime\ModInput.cs" "$PSScriptRoot\tests\DeviceChecks.cs"
 if ($LASTEXITCODE) { throw 'Device test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Device checks failed' }
 $exe = "$PSScriptRoot\bin\Checks.exe"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\Direct.cs" "$PSScriptRoot\Runtime\Categories.cs" "$PSScriptRoot\Tests.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "$PSScriptRoot\Runtime\Direct.cs" "$PSScriptRoot\Runtime\Categories.cs" "$PSScriptRoot\tests\Tests.cs"
 if ($LASTEXITCODE) { throw 'Test compilation failed' }
 & $exe
 if ($LASTEXITCODE) { throw 'Simulation failed' }
 $exe = "$PSScriptRoot\bin\AirbrakeChecks.exe"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "/reference:$Game\BepInEx\core\0Harmony.dll" "/reference:$Game\BepInEx\core\Mono.Cecil.dll" "$PSScriptRoot\AirbrakeChecks.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "/reference:$Game\BepInEx\core\0Harmony.dll" "/reference:$Game\BepInEx\core\Mono.Cecil.dll" "$PSScriptRoot\tests\AirbrakeChecks.cs"
 if ($LASTEXITCODE) { throw 'Airbrake test compilation failed' }
 & $exe $Game "$PSScriptRoot\bin\BepInEx\plugins\NO-HOTAS\NoHotas.dll"
 if ($LASTEXITCODE) { throw 'Airbrake checks failed' }
 $exe = "$PSScriptRoot\bin\ModChecks.exe"
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "/reference:$Game\BepInEx\core\0Harmony.dll" "/reference:$Game\BepInEx\core\Mono.Cecil.dll" "$PSScriptRoot\ModChecks.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$exe" "/reference:$Game\BepInEx\core\0Harmony.dll" "/reference:$Game\BepInEx\core\Mono.Cecil.dll" "$PSScriptRoot\tests\ModChecks.cs"
 if ($LASTEXITCODE) { throw 'Mod button test compilation failed' }
 & $exe $Game "$PSScriptRoot\bin\BepInEx\plugins\NO-HOTAS\NoHotas.dll"
 if ($LASTEXITCODE) { throw 'Mod button checks failed' }
