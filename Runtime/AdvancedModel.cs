@@ -107,8 +107,9 @@ namespace NoHotas
         {
             double x=Math.Max(-1,Math.Min(1,invert ? -input : input));
             bool throttle=action=="Throttle";
-            bool unipolar=throttle || action=="Custom Axis 1";
-            double v=unipolar ? (throttle && signedThrottle ? (x+1)*.5 : Math.Max(0,x)) : Math.Abs(x);
+            bool brake=action=="Airbrake";
+            bool unipolar=throttle || brake || action=="Custom Axis 1";
+            double v=unipolar ? (brake || (throttle && signedThrottle) ? (x+1)*.5 : Math.Max(0,x)) : Math.Abs(x);
             v=Math.Max(0,Math.Min(1,(v*100-dead)/(saturation-dead)));
             v=Math.Min(1,Math.Pow(v,Math.Pow(2,curve/100.0))*gain/100.0);
             if (throttle)
@@ -121,10 +122,46 @@ namespace NoHotas
         }
     }
 
+    internal static class SplitBrake
+    {
+        internal static void Encode(float command,float yaw,float yawFactor,float max,
+            out float jobThrottle,out float jobLimit)
+        {
+            float target=Math.Max(0f,Math.Min(1f,command+yaw*yawFactor));
+            jobThrottle=target>0f ? 0f : 1f;
+            jobLimit=target>0f ? max*target : max;
+        }
+    }
+
+    internal struct BrakeState
+    {
+        bool armed, automatic, latched;
+        float landingAxis;
+
+        public float Step(bool autoEnabled, bool gear, float height, float speed, float throttle,
+            bool held, bool togglePress, float axis)
+        {
+            if (height>5f) armed=true;
+            bool touchdown=armed && height<=.2f;
+            if (touchdown) armed=false;
+            if (!autoEnabled || !gear || throttle>.25f || height>2f || speed<5f)
+                automatic=false;
+            else if (touchdown && speed>=15f && !held && !latched && axis<.05f)
+            {
+                automatic=true;
+                landingAxis=axis;
+            }
+            if (togglePress) latched=!automatic && !latched;
+            if (held || togglePress || Math.Abs(axis-landingAxis)>.05f) automatic=false;
+            return held || latched || automatic ? 1f : axis;
+        }
+    }
+
     [Serializable]
     internal sealed class Setup
     {
         public string aircraft="";
+        public bool toggleBrake, landingBrake, hideBrake;
         public List<Binding> buttons=new List<Binding>();
         public List<AxisTune> axes=new List<AxisTune>();
         public void Reset() { foreach (var b in buttons) b.state=new ButtonState(); }

@@ -72,7 +72,7 @@ namespace NoHotas
     public sealed partial class Plugin
     {
         const int AirbrakeSlot=0;
-        readonly List<string> Names=new List<string>{"Airbrake","Extra"};
+        readonly List<string> Names=new List<string>{"Airbrake","Extra","Airbrake HUD"};
         readonly List<Controller> available=new List<Controller>();
         readonly Dictionary<string,Controller> connected=new Dictionary<string,Controller>();
         readonly Dictionary<Controller,int> buttons=new Dictionary<Controller,int>();
@@ -108,13 +108,13 @@ namespace NoHotas
             public static List<ModInput> Decode(string s,int legacy) { return s=="-" ? new List<ModInput>() : new List<ModInput>{new ModInput()}; }
         }
         class ModMap { public List<ModInput> inputs=new List<ModInput>{new ModInput()}; }
-        ModMap[] ModMaps(Controller d) { return new[]{null,new ModMap()}; }
+        ModMap[] ModMaps(Controller d) { return new[]{null,new ModMap(),new ModMap()}; }
         class Snapshot
         {
             public string profiles;
             public int[] ids=new int[1];
             public bool[] taps=new bool[1];
-            public List<ModInput>[] mods=new List<ModInput>[2];
+            public List<ModInput>[] mods=new List<ModInput>[3];
             public List<ElementAssignment> bindings=new List<ElementAssignment>();
             public List<bool> enabled=new List<bool>();
         }
@@ -153,7 +153,12 @@ namespace NoHotas
             map=Maps[0];
             var selected=map;
             var saved=ExportData();
+            foreach (var d in saved.devices) d.slots.RemoveAll(s=>s.name=="Airbrake HUD");
             WriteBundle(BackupPath,saved);
+            var invalid=ExportData();
+            invalid.devices[0].slots.RemoveAll(s=>s.name=="Extra");
+            try { ApplyBundle(invalid,""); throw new Exception("Missing mod action accepted"); }
+            catch (InvalidDataException) {}
             foreach (var d in available) { buttons[d]=7; GetMaps(d)[0].AllMaps[0].elementIdentifierId=8; }
             saved.devices[1].maps[0].entries[0].element=100;
             try { ApplyBundle(saved,""); throw new Exception("Invalid import accepted"); }

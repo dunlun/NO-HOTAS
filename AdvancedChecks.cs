@@ -61,8 +61,10 @@ class AdvancedChecks
             !chord.SameLayer(new Binding {shift=1}) &&
             new Binding {shift=2,shiftDevice=null}.SameLayer(new Binding {shift=2}),"modifier device identity");
         var p=new Profiles();
-        p.items.Add(new Setup {aircraft="A"});
+        p.items.Add(new Setup {aircraft="A",toggleBrake=true,landingBrake=true,hideBrake=true});
         Check(p.For("A")==p.items[1] && p.For("B")==p.items[0],"profile fallback");
+        Check(p.For("A").toggleBrake && p.For("A").landingBrake && p.For("A").hideBrake &&
+            !p.For("B").toggleBrake && !p.For("B").landingBrake && !p.For("B").hideBrake,"aircraft brake settings");
         var t=new AxisTune {action="Pitch",element=3,dead=10,saturation=90,curve=100};
         Check(t.Valid() && t.Output(.05f,false)==0 && t.Output(.5f,false)==.25f &&
             t.Output(-1,false)==-1,"response");
@@ -72,6 +74,40 @@ class AdvancedChecks
         Check(t.Output(-.9f,true)==-1 && t.Output(.9f,false)==1 && t.Output(.85f,true)==1,"detents");
         t.gain=999;
         Check(!t.Valid(),"invalid gain");
+        t=new AxisTune {action="Airbrake",element=1};
+        Check(t.Output(-1,true)==0 && t.Output(0,false)==.5f && t.Output(1,false)==1,"full brake travel");
+        t.invert=true;
+        Check(t.Output(.5f,false)==.25f,"brake invert");
+        var brake=new BrakeState();
+        Check(brake.Step(true,true,0,50,0,false,false,0)==0,"no deployment at spawn");
+        Check(brake.Step(true,true,10,50,0,false,false,0)==0,"idle clean");
+        Check(brake.Step(true,true,.1f,50,0,false,false,0)==1,"touchdown");
+        Check(brake.Step(true,true,.1f,50,0,false,true,0)==0,"cancel auto by toggle");
+        Check(brake.Step(true,true,.1f,50,0,false,false,0)==0,"no repeat");
+        Check(brake.Step(false,false,10,50,1,false,true,0)==1,"toggle at full throttle");
+        Check(brake.Step(false,false,10,50,1,false,false,.35f)==1,"latched");
+        Check(brake.Step(false,false,10,50,1,false,true,.35f)==.35f,"release to axis");
+        Check(brake.Step(false,false,10,50,1,true,false,.35f)==1,"hold overrides axis");
+        Check(brake.Step(false,true,0,50,0,false,false,0)==0,"landing disabled");
+        foreach (var reason in new[]{"axis","speed","power","height","gear"})
+        {
+            brake.Step(true,true,10,50,0,false,false,0);
+            Check(brake.Step(true,true,0,50,0,false,false,0)==1,"rearm");
+            Check(brake.Step(true,reason!="gear",reason=="height"?3:0,reason=="speed"?3:50,
+                reason=="power"?.5f:0,false,false,reason=="axis"?.2f:0)<1,"auto release "+reason);
+        }
+        Console.WriteLine("Airbrake axis, hold, toggle, landing and manual override checks passed.");
+        foreach (float request in new[]{0f,.25f,.5f,1f})
+        foreach (float yaw in new[]{-1f,0f,.5f,1f})
+        foreach (float factor in new[]{-1f,0f,.75f})
+        {
+            float throttle,limit;
+            SplitBrake.Encode(request,yaw,factor,40f,out throttle,out limit);
+            Check(limit>0,"servo must run even when closing");
+            float jobTarget=throttle==0 ? limit : 0f;
+            Check(jobTarget==Math.Max(0,Math.Min(40,40*(request+yaw*factor))),"split target with yaw");
+        }
+        Console.WriteLine("Split braking: idle, partial and full commands with differential yaw passed.");
         Console.WriteLine("Gesture, layer, conflict, profile and axis checks passed.");
     }
 }

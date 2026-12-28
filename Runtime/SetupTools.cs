@@ -11,7 +11,7 @@ namespace NoHotas
         int ActionGroup(string name)
         {
             int i=Names.IndexOf(name);
-            if (i>=0) return i<AirbrakeSlot ? 0 : i==AirbrakeSlot ? 1 : 6;
+            if (i>=0) return i<AirbrakeSlot ? 0 : (i==AirbrakeSlot || i==brakeHudSlot) ? 1 : 6;
             if (name=="Gear up" || name=="Gear down") return 1;
             return Group(name);
         }

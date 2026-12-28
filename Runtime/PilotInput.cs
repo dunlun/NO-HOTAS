@@ -16,7 +16,7 @@ namespace NoHotas
             "Next Weapon","Previous Weapon","Link Guns","Turret Control","Fire","Next Countermeasure",
             "Countermeasures","Flight Assist"
         };
-        static readonly string[] FlightAxes = {"Pitch","Roll","Yaw","Throttle","Custom Axis 1"};
+        static readonly string[] FlightAxes = {"Pitch","Roll","Yaw","Throttle","Custom Axis 1","Airbrake"};
         readonly HashSet<string> heldActions=new HashSet<string>(), pressedActions=new HashSet<string>(),
             releasedActions=new HashSet<string>();
         readonly Dictionary<string,AxisTune> axesNow=new Dictionary<string,AxisTune>();
@@ -65,6 +65,7 @@ namespace NoHotas
 
         void ResetPilot()
         {
+            ResetBrakes();
             foreach (var setup in running.Values) setup.Reset();
             running.Clear();
             heldActions.Clear(); pressedActions.Clear(); releasedActions.Clear();

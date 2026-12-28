@@ -1,4 +1,4 @@
-# NO-HOTAS 0.12.0 — test build
+# NO-HOTAS 0.13.1
 
 Requires Nuclear Option and BepInEx 5. CNO-EVIL is optional.
 With the game closed, extract the archive's `BepInEx` folder into the Nuclear Option folder.
@@ -6,7 +6,7 @@ The only plugin file is `BepInEx/plugins/NO-HOTAS/NoHotas.dll`.
 
 ## Public servers
 
-Install on the client only. NO-HOTAS reads local input and changes local airbrake deployment and HUD indications. It adds no network messages, equipment, server dependencies or changes to matchmaking. Batch mode skips initialization. Manual airbrake commands are not transmitted to other clients. Remote aircraft may still show automatic deployment at idle. Multiplayer physics and synchronization are unverified.
+Install on the client only. NO-HOTAS reads local input and changes local airbrake deployment and HUD indications. It adds no network messages, equipment, server dependencies or changes to matchmaking. Batch mode skips initialization. The game's `CompressedInputs` transmits pitch, roll, yaw, throttle, wheel brake and custom axis 1. There is no independent airbrake field. `Airbrake.FixedUpdate` skips drag on remote simulations. Other clients may see stock deployment at idle. Multiplayer physics and synchronization are unverified.
 
 For an unmodded lobby, use a client profile with just BepInEx and NO-HOTAS. Content packs such as AryxWeaponsPack can change lobby compatibility. Server policies still apply. If a server requires a completely stock client, launch without BepInEx. Saved game bindings can still work there; the HOTAS tab and direct actions require the plugin.
 
@@ -48,7 +48,13 @@ Select a device in **Settings > HOTAS**, then open **Advanced**. Scroll below th
 
 At 0% throttle, airbrakes stay retracted. Hold **Backslash** (`\`) to deploy at any throttle and release to retract. Ctrl+Backslash is reserved for display controls. Wheel brakes and automatic deployment with reverse thrust retain their original behavior.
 
-Open **Settings > HOTAS > Flight > Airbrake** to change the default key or assign a joystick button. Avoid sharing it with **Brake** or another action. This binding works across maps on the assigned device.
+Open **Settings > HOTAS > Flight > Airbrake** to change the default key or assign a joystick button. Avoid sharing it with **Brake** or another action. This binding works across maps on the assigned device. Click **Hold** to switch to **Toggle**. A second press releases the brakes. Direct toggle buttons share one latch, which clears on input reset, including loss of focus or changing aircraft.
+
+- **Axis:** Select a joystick, then **Advanced > Airbrake > Tune axis**. Click the input field, move a spare axis and check the graph before applying. Full travel maps −1 to closed, 0 to 50% and +1 to fully open. Use Invert as needed. A held or latched button requests full deployment; releasing returns control to the axis. Existing game bindings on that axis stay active.
+- **Landing:** In **Keyboard > Advanced**, click **Landing: Manual** to enable automatic deployment. After climbing above 5 m radar altitude, descending to 0.2 m or lower triggers deployment with gear down, speed at least 15 m/s, throttle at most 25% and brakes nearly closed. This uses the game's radar altitude threshold, not a wheel contact sensor. Press Toggle once, hold and release the button, or move the axis by over five percentage points to take control. Automatic deployment also ends above 25% power, with gear up, above 2 m or below 5 m/s.
+- **HUD:** Both throttle displays keep their normal throttle reading. **AIRBRK** uses a ten-segment bar and percentage in the HUD color. It dims when closed and shows the most open dedicated brake or split surface. Differential yaw can open one split panel even with the brakes released.
+- **Remap visibility:** In **Settings > HOTAS > Flight > Airbrake HUD**, choose **+ Key** or **+ Button** to assign a shortcut. It starts unbound. Press once to switch visibility and again to restore it. This leaves deployment unchanged. Input resets (including focus loss and changing aircraft) restore the default set in **Keyboard > Advanced > HUD**.
+- **Per aircraft:** Use **Advanced > Use aircraft** while seated, then edit that model's settings. Button mode and axis tuning follow the selected device profile. Landing and HUD settings always use the keyboard profile, including when flying with a joystick. Default settings are Hold, manual landing and HUD on.
 
 In `BepInEx/config/local.nuclearoption.hotas.cfg` under `[Flight]`, `AirbrakeKey` stores the keyboard binding. `None` disables that key. Set `SeparateAirbrake = false` to restore automatic deployment at idle. Restart after editing the file.
 
@@ -76,8 +82,10 @@ Other BepInEx plugins can expose `public void RegisterNoHotas(Func<string,string
 
 ## Verification
 
+On the KR-67, check idle with yaw centered and watch **AIRBRK** return to 0%. Hold Backslash at partial power and verify both panels open, then release to retract. `BepInEx/LogOutput.log` records `Split airbrake control active` and `Airbrake HUD attached` when those hooks first run.
+
 Run `.\test.ps1 -Game 'path to Nuclear Option'` to compile, package, check the pilot input call site, simulate direct controls and verify the airbrake patch against the game and both HUD methods. It does not install or launch the game.
 
-In single player, check idle with reverse thrust off. Hold and release Airbrake at idle and at steady partial power. Check surface movement, drag, HUD and unchanged throttle.
+In single player, check idle with reverse thrust off. Test Hold and Toggle at idle and steady partial power. Check surface movement, drag, both HUDs and unchanged throttle. Check 0%, 50% and 100% axis positions. Enable automatic landing for one model, check a landing and go-around, then switch models and verify the default remains manual.
 
 For a first flight, use single player. Verify separate stick and throttle assignments, inversion and persistence after restart. With all four systems equipped, test each button above ground, check station restoration and ECM release, then try the native trigger and a CNO program. Verify CNO-Extensions displays, NO-GPD shortcuts and InputDeviceLock removals. Hardware, HUD behavior, save persistence and multiplayer require live testing.

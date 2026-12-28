@@ -72,6 +72,11 @@ namespace NoHotas
         {
             if (self != this) return;
             registering = true;
+            if (airbrakesReady)
+            {
+                brakeHudSlot=Names.Count;
+                RegisterButton("Airbrake HUD",null);
+            }
             var register = new Func<string,string,Func<bool>>(RegisterButton);
             foreach (var info in BepInEx.Bootstrap.Chainloader.PluginInfos.Values)
             {

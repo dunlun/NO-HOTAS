@@ -124,7 +124,9 @@ namespace NoHotas
             var source=captureDevice??editing;
             Heading(body,"Editing:  " + DeviceName(source),0,0,1,.06f);
             Heading(body,picking!=null ? pickTitle : direct>=0 ? Names[direct] : target.name,0,.12f,1,.07f);
-            if (editing is Keyboard && direct>AirbrakeSlot)
+            if (direct>=0 && direct==brakeHudSlot)
+                Caption(body,"Show or hide the airbrake gauge in flight. Deployment stays unchanged.",0,.61f,1,.07f);
+            else if (editing is Keyboard && direct>AirbrakeSlot)
                 Caption(body,"Additional key. The mod's own shortcut stays active: "+modKeys[direct-AirbrakeSlot-1],
                     0,.61f,1,.07f);
             ButtonCell(body,"Cancel",0,.82f,.17f,.07f,Cancel);
@@ -207,11 +209,11 @@ namespace NoHotas
                 rows.Add(r => Heading(r,category==0 ? "Countermeasures" : Categories[category]+" Controls",0,0,1,1));
             if (airbrakesReady && (category==1 || filter.Length>0) && Match(Names[AirbrakeSlot]))
                 rows.Add(r => DirectRow(r,AirbrakeSlot));
-            if (category==6 || filter.Length>0)
+            if (category==1 || category==6 || filter.Length>0)
                 for (int i=AirbrakeSlot+1; i<Names.Count; i++)
                 {
                     int slot = i;
-                    if (!Match(Names[i])) continue;
+                    if (filter.Length==0 ? ActionGroup(Names[i])!=category : !Match(Names[i])) continue;
                     var inputs=ModMaps(editing)[slot].inputs;
                     if (inputs.Count==0) rows.Add(r=>ModRow(r,slot,null));
                     foreach (var item in inputs)
@@ -295,7 +297,12 @@ namespace NoHotas
             ModeButton(r,Names[slot],id,()=>AssignDirect(slot,-1),.655f,.095f);
             string name = Label(editing,id);
             var state = ButtonCell(r,name,.40f,0,.255f,1,() => StartCapture(null,slot));
-            if (slot>=AirbrakeSlot) Caption(r,slot==AirbrakeSlot || slot==rangeSlot ? "Hold" : "Tap",.75f,0,.125f,1,true);
+            if (slot==AirbrakeSlot)
+            {
+                var profile=Current;
+                ButtonCell(r,profile.toggleBrake ? "Toggle" : "Hold",.75f,0,.125f,1,
+                    ()=>Edit(()=>profile.toggleBrake=!profile.toggleBrake),profile.toggleBrake);
+            }
             else ButtonCell(r,mode.Value ? "Tap" : "Hold",.75f,0,.125f,1,delegate {
                 Remember(SnapshotNow());
                 mode.Value = !mode.Value;

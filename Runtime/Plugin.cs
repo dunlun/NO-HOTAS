@@ -6,11 +6,11 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-[assembly: System.Reflection.AssemblyVersion("0.12.0.0")]
+[assembly: System.Reflection.AssemblyVersion("0.13.1.0")]
 
 namespace NoHotas
 {
-    [BepInPlugin(Id, "NO-HOTAS", "0.12.0")]
+    [BepInPlugin(Id, "NO-HOTAS", "0.13.1")]
     [BepInDependency(CnoId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -157,6 +157,8 @@ namespace NoHotas
             var player = Pilot;
             if (player==null) return;
             TrackDevices(player);
+            if (brakeHudSlot>=0 && GameManager.flightControlsEnabled && ReadMod(brakeHudSlot) && SamplePilot())
+                brakeHudOverride=!brakeHudOverride;
             if (!open || !page) return;
             if (editing == null ? available.Count > 0 : !available.Contains(editing) ||
                 (map != null && !Maps.Contains(map)) || (map == null && Maps.Count > 0))

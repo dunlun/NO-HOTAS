@@ -143,15 +143,30 @@ namespace NoHotas
             }
             else
             {
+                if (airbrakesReady) rows.Add(r=>{
+                    Caption(r,"Airbrake button",0,0,.32f,1);
+                    ButtonCell(r,setup.toggleBrake ? "Toggle" : "Hold",.32f,0,.18f,1,
+                        ()=>Edit(()=>setup.toggleBrake=!setup.toggleBrake),setup.toggleBrake);
+                    if (editing is Keyboard)
+                    {
+                        ButtonCell(r,setup.landingBrake ? "Landing: Auto" : "Landing: Manual",.5f,0,.3f,1,
+                            ()=>Edit(()=>setup.landingBrake=!setup.landingBrake),setup.landingBrake);
+                        ButtonCell(r,setup.hideBrake ? "HUD: Off" : "HUD: On",.8f,0,.2f,1,
+                            ()=>Edit(()=>setup.hideBrake=!setup.hideBrake),!setup.hideBrake);
+                    }
+                    else Caption(r,"Landing and HUD: Keyboard profile",.5f,0,.5f,1,true);
+                });
                 if (editing is Joystick) foreach (var item in FlightAxes)
                 {
                     string name=item;
+                    if (name=="Airbrake" && !airbrakesReady) continue;
                     var t=setup.axes.Find(x=>x.action==name);
                     rows.Add(r=>{
                         Caption(r,name,0,0,.32f,1);
                         ButtonCell(r,t==null ? "Tune axis" : Label(editing,t.element),.32f,0,.48f,1,()=>{
                             tune=t==null ? new AxisTune {action=name} : JsonUtility.FromJson<AxisTune>(JsonUtility.ToJson(t));
-                            status="Tuning overrides this pilot axis. Relative throttle bypasses tuning.";
+                            status=name=="Airbrake" ? "Full travel: -1 closed, +1 open. Use Invert to reverse." :
+                                "Tuning overrides this pilot axis. Relative throttle bypasses tuning.";
                             foreach (var other in available)
                                 if (other!=editing && other is Joystick && Book(other).For(scope).axes.Exists(a=>a.action==name))
                                     status="Also tuned on "+DeviceName(other)+". First connected controller wins.";
@@ -282,7 +297,8 @@ namespace NoHotas
                 var dot=Box(graph,"Point",x,0,0,0);
                 dot.sizeDelta=new Vector2(4,4);
                 dot.anchoredPosition=Vector2.zero;
-                dot.anchorMin=dot.anchorMax=new Vector2(x,.5f+.5f*tune.Output(x*2-1,signed));
+                float output=tune.Output(x*2-1,signed);
+                dot.anchorMin=dot.anchorMax=new Vector2(x,tune.action=="Airbrake" ? output : .5f+.5f*output);
                 Surface(dot,.75f);
             }
             if (tune.element<0 || Analog.GetAxisIndexById(tune.element)<0) return;
@@ -293,7 +309,7 @@ namespace NoHotas
             var label=Caption(body,"",.53f,.76f,.47f,.08f,true);
             live.Add(()=>{
                 float input=Analog.GetAxisById(tune.element), output=tune.Output(input,signed);
-                marker.anchorMin=marker.anchorMax=new Vector2(.5f+.5f*input,.5f+.5f*output);
+                marker.anchorMin=marker.anchorMax=new Vector2(.5f+.5f*input,tune.action=="Airbrake" ? output : .5f+.5f*output);
                 label.text="Input "+input.ToString("F2")+"   Output "+output.ToString("F2");
             });
             ButtonCell(body,"Apply override",0,.82f,.4f,.08f,delegate {

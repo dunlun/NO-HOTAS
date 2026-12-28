@@ -168,7 +168,11 @@ namespace NoHotas
                 map=null;
                 var change=new Change {device=d,previous=SnapshotNow(),local=SnapshotNow()};
                 change.local.profiles=JsonUtility.ToJson(ParseBook(data.advanced,d,true));
-                Require(data.slots!=null && data.slots.Count==Names.Count,"Installed mod actions differ.");
+                // Older backups predate the optional display shortcut. SnapshotNow
+                // preserves its current assignment when that one slot is absent.
+                Require(data.slots!=null && (data.slots.Count==Names.Count ||
+                    (data.slots.Count==Names.Count-1 && Names.Contains("Airbrake HUD") &&
+                    !data.slots.Exists(s=>s!=null && s.name=="Airbrake HUD"))),"Installed mod actions differ.");
                 var slots=new HashSet<int>();
                 foreach (var slot in data.slots)
                 {
